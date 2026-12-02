@@ -23,10 +23,12 @@ Read left to right from an empty dictionary. On first use, send the literal six-
 
 ### System architecture
 
-The first four facts in the snapshot show how a number can move from the object position to the subject position:
+System’s Tags and tools directory supplies the entity IDs. The project and its MCP app both carry the short code `SYSM`. Their IDv1s distinguish them: the project is `1Systs` and the MCP app is `1Syste`. The directory gives Review the junction `1Systs-Sy11Re-Sy12Re` (System → Reach → Review) and the tool tagged `get_inventory` the junction `1Syste-tcGi04`. The seven relation IDs below are vocabulary proposed for this example.
+
+The first four facts show how a number can move from the object position to the subject position:
 
 ```text
-1Syste rHasPt Sy11Re
+1Systs rHasPt Sy11Re
 1 2 Sy10Pr
 3 2 Sy10Ad
 3 2 Sy12Re
@@ -47,10 +49,10 @@ The snapshot covers the System inventory’s ownership tree, relationships into 
 | `rTools` | Exposes the object as an MCP tool |
 
 <details>
-<summary>Full System message — 176 facts, 2,011 ASCII bytes without a trailing LF</summary>
+<summary>Full System message — 177 facts, 2,109 ASCII bytes without a trailing LF</summary>
 
 ```text
-1Syste rHasPt Sy11Re
+1Systs rHasPt Sy11Re
 1 2 Sy10Pr
 3 2 Sy10Ad
 3 2 Sy12Re
@@ -91,7 +93,7 @@ Sy12Se 2 Sy10Ap
 1 30 Sy10Se
 10 28 40
 1 30 03Mcpx
-1Consi rOppor 1
+1Consc rOppor 1
 1 30 03Apix
 1 30 11
 1 30 12
@@ -112,8 +114,8 @@ Sy12Se 2 Sy10Ap
 1 30 Sy11Se
 1 30 Sy10Do
 1 25 7
-1 25 1Ezoxx
-1 28 1Linkx
+1 25 1Ezoxe
+1 28 1Linkl
 1 28 44
 1 28 Sy10Co
 7 28 10
@@ -139,93 +141,94 @@ Sy12Se 2 Sy10Ap
 1 57 1Priva
 1 57 Sy10Si
 1 57 Sy10If
-1 rTools tcUr01
-1 69 tcDr01
-1 69 tcUe02
-1 69 tcUl02
-1 69 tcUo01
-1 69 tcUp08
-1 69 tcUr02
-1 69 tcPi02
-1 69 tcPr03
-1 69 tcUr03
-1 69 tcDs04
-1 69 tcGa06
-1 69 tcGa07
-1 69 tcGa08
-1 69 tcGa09
-1 69 tcGa10
-1 69 tcGc07
-1 69 tcGc08
-1 69 tcGc09
-1 69 tcGc10
-1 69 tcGc11
-1 69 tcGc12
-1 69 tcGd01
-1 69 tcGg01
-1 69 tcGi04
-1 69 tcGi05
-1 69 tcGm03
-1 69 tcGp14
-1 69 tcGr01
-1 69 tcGr02
-1 69 tcGr03
-1 69 tcGr04
-1 69 tcGr05
-1 69 tcGr06
-1 69 tcGr07
-1 69 tcGr08
-1 69 tcGr09
-1 69 tcGr10
-1 69 tcGs10
-1 69 tcGs11
-1 69 tcGs12
-1 69 tcGt03
-1 69 tcGu01
-1 69 tcGu02
-1 69 tcGv01
-1 69 tcGa11
-1 69 tcGc13
-1 69 tcGc14
-1 69 tcGi06
-1 69 tcGp15
-1 69 tcGp16
-1 69 tcGr11
-1 69 tcGr12
-1 69 tcGr13
-1 69 tcGr14
-1 69 tcGs13
-1 69 tcGs14
-1 69 tcUr04
-1 69 tcUr05
-1 69 tcGr15
-1 69 tcPr04
-1 69 tcPc04
-1 69 tcPc05
-1 69 tcPc06
-1 69 tcPr05
-1 69 tcGp17
-1 69 tcGr16
-1 69 tcDr02
-1 69 tcPp05
-1 69 tcPa05
-1 69 tcPa06
-1 69 tcPr06
-1 69 tcPr07
-1 69 tcPr08
-1 69 tcPr09
-1 69 tcPr10
-1 69 tcPr11
-1 69 tcPr12
-1 69 tcPr13
-1 69 tcPr14
-1 69 tcPr15
-1 69 tcPr16
-1 69 tcGa12
-1 69 tcGp18
-1 69 tcGs15
-1 69 tcUr06
-1 69 tcUi03
+1 2 1Syste
+69 rTools tcUr01
+69 70 tcDr01
+69 70 tcUe02
+69 70 tcUl02
+69 70 tcUo01
+69 70 tcUp08
+69 70 tcUr02
+69 70 tcPi02
+69 70 tcPr03
+69 70 tcUr03
+69 70 tcDs04
+69 70 tcGa06
+69 70 tcGa07
+69 70 tcGa08
+69 70 tcGa09
+69 70 tcGa10
+69 70 tcGc07
+69 70 tcGc08
+69 70 tcGc09
+69 70 tcGc10
+69 70 tcGc11
+69 70 tcGc12
+69 70 tcGd01
+69 70 tcGg01
+69 70 tcGi04
+69 70 tcGi05
+69 70 tcGm03
+69 70 tcGp14
+69 70 tcGr01
+69 70 tcGr02
+69 70 tcGr03
+69 70 tcGr04
+69 70 tcGr05
+69 70 tcGr06
+69 70 tcGr07
+69 70 tcGr08
+69 70 tcGr09
+69 70 tcGr10
+69 70 tcGs10
+69 70 tcGs11
+69 70 tcGs12
+69 70 tcGt03
+69 70 tcGu01
+69 70 tcGu02
+69 70 tcGv01
+69 70 tcGa11
+69 70 tcGc13
+69 70 tcGc14
+69 70 tcGi06
+69 70 tcGp15
+69 70 tcGp16
+69 70 tcGr11
+69 70 tcGr12
+69 70 tcGr13
+69 70 tcGr14
+69 70 tcGs13
+69 70 tcGs14
+69 70 tcUr04
+69 70 tcUr05
+69 70 tcGr15
+69 70 tcPr04
+69 70 tcPc04
+69 70 tcPc05
+69 70 tcPc06
+69 70 tcPr05
+69 70 tcGp17
+69 70 tcGr16
+69 70 tcDr02
+69 70 tcPp05
+69 70 tcPa05
+69 70 tcPa06
+69 70 tcPr06
+69 70 tcPr07
+69 70 tcPr08
+69 70 tcPr09
+69 70 tcPr10
+69 70 tcPr11
+69 70 tcPr12
+69 70 tcPr13
+69 70 tcPr14
+69 70 tcPr15
+69 70 tcPr16
+69 70 tcGa12
+69 70 tcGp18
+69 70 tcGs15
+69 70 tcUr06
+69 70 tcUi03
 ```
 
 </details>
