@@ -7,21 +7,24 @@ export const PRODUCT_CODE = /^[A-Za-z]{4}\d{2}$/
 export const ACCOUNT_CODE = /^(?:[A-Za-z]{2}\d{4}|[A-Za-z]{4}\d{2})$/
 export const LIST_CODE = /^\d{2}[A-Za-z]{4}$/
 export const ITEM_CODE = /^[A-Za-z]{2}\d{2}(?:[A-Za-z][A-Za-z0-9]|\d[A-Za-z])$/
+export const PROJECT_CODE = /^\d[A-Za-z]{5}$/
 
-import { blockedProductCode } from './words'
+import { blockedCodeLetters, blockedProductCode } from './words'
 
-export type CodeKind = 'account' | 'product' | 'list' | 'item'
+export type CodeKind = 'account' | 'product' | 'list' | 'item' | 'project'
 
 export const isAccountCode = (value: string): boolean => ACCOUNT_CODE.test(value)
 export const isProductCode = (value: string): boolean => PRODUCT_CODE.test(value)
 export const isListCode = (value: string): boolean => LIST_CODE.test(value)
 export const isItemCode = (value: string): boolean => ITEM_CODE.test(value)
+export const isProjectCode = (value: string): boolean => PROJECT_CODE.test(value)
 
 export function codeKind(value: string): CodeKind | null {
   if (NAME_CODE.test(value)) return 'account'
   if (PRODUCT_CODE.test(value)) return 'product'
   if (LIST_CODE.test(value)) return 'list'
   if (ITEM_CODE.test(value)) return 'item'
+  if (PROJECT_CODE.test(value)) return 'project'
   return null
 }
 
@@ -58,13 +61,6 @@ export const RESERVED_ACCOUNT_CODES = { owner: 'Jo4712', studio: 'Jo0001', onboa
 
 export type ReservedRole = keyof typeof RESERVED_ACCOUNT_CODES
 
-export const RESERVED_ACCOUNT_EMAILS = {
-  'jaa90@icloud.com': 'owner',
-  'joachim@0001.dev': 'studio',
-  'joachim+onboarding@0001.dev': 'onboarding',
-  'joachim+test@0001.dev': 'test',
-} as const satisfies Record<string, ReservedRole>
-
 export const FORMER_RESERVED_ACCOUNT_CODES = ['On4713'] as const
 
 let reserved: Set<string> | undefined
@@ -72,10 +68,6 @@ let reserved: Set<string> | undefined
 export const isReservedAccountCode = (code: string): boolean =>
   (reserved ??= new Set([...Object.values(RESERVED_ACCOUNT_CODES), ...FORMER_RESERVED_ACCOUNT_CODES].map(kept => kept.toLowerCase()))).has(code.toLowerCase())
 
-export function reservedAccountCode(email: string | null | undefined): string | null {
-  const key = email?.trim().toLowerCase() as keyof typeof RESERVED_ACCOUNT_EMAILS | undefined
-  return key && key in RESERVED_ACCOUNT_EMAILS ? RESERVED_ACCOUNT_CODES[RESERVED_ACCOUNT_EMAILS[key]] : null
-}
 
 export function productCodeCandidate(random: Random = Math.random): string {
   for (let attempt = 0; attempt < 1000; attempt++) {
@@ -96,7 +88,18 @@ export function itemCodeCandidate(random: Random = Math.random): string {
   return start + (/\d/.test(first) && /\d/.test(second) ? pick(LETTERS, random) : first) + second
 }
 
-export const CODE_PATTERN: Record<CodeKind, RegExp> = { account: ACCOUNT_CODE, product: PRODUCT_CODE, list: LIST_CODE, item: ITEM_CODE }
+export function projectCodeCandidate(letters: string | null = null, random: Random = Math.random): string {
+  const named = letters ? latinLetters(letters) : ''
+  for (let attempt = 0; attempt < 1000; attempt++) {
+    const drawn = (named + Array.from({ length: 5 }, () => pick(CAPITALS, random).toLowerCase()).join('')).slice(0, 5)
+    const tail = attempt && named ? named.slice(0, 4) + pick(CAPITALS, random).toLowerCase() : drawn
+    const code = pick(DIGITS, random) + tail[0].toUpperCase() + tail.slice(1)
+    if (!blockedCodeLetters(code)) return code
+  }
+  throw new Error('No project code could be drawn.')
+}
+
+export const CODE_PATTERN: Record<CodeKind, RegExp> = { account: ACCOUNT_CODE, product: PRODUCT_CODE, list: LIST_CODE, item: ITEM_CODE, project: PROJECT_CODE }
 
 export const isCodeOf = (kind: CodeKind, value: string): boolean => CODE_PATTERN[kind].test(value)
 
@@ -105,6 +108,7 @@ export function codeCandidate(kind: CodeKind, options: { letters?: string | null
   if (kind === 'account') return accountCodeCandidate(options.letters ?? null, random)
   if (kind === 'product') return productCodeCandidate(random)
   if (kind === 'list') return listCodeCandidate(random)
+  if (kind === 'project') return projectCodeCandidate(options.letters ?? null, random)
   return itemCodeCandidate(random)
 }
 

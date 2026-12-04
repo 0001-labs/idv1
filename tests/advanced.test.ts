@@ -6,14 +6,14 @@ import { codeCandidate, codeKind } from '../src/shapes'
 import { ID_SPACE } from '../src/space'
 import { blockedCodeLetters } from '../src/words'
 
-test('the expanded version counts every six-character code, and events are what the four shapes leave', () => {
+test('the expanded version counts every six-character code, and events are what the five shapes leave', () => {
   expect(ADVANCED_SPACE.all).toBe(56_800_235_584)
-  expect(ADVANCED_SPACE.shapes).toBe(2_501_740_800)
-  expect(ADVANCED_SPACE.events).toBe(54_298_494_784)
-  expect(ADVANCED_SPACE.events / ID_SPACE.items).toBeGreaterThan(50)
+  expect(ADVANCED_SPACE.shapes).toBe(6_303_781_120)
+  expect(ADVANCED_SPACE.events).toBe(50_496_454_464)
+  expect(ADVANCED_SPACE.events / ID_SPACE.items).toBeGreaterThan(40)
 })
 
-test('an event is any six letters or digits that make none of the four shapes', () => {
+test('an event is any six letters or digits that make none of the five shapes', () => {
   for (const event of ['k3Rw9Q', '7xP2mB', 'Q8z1aT', '123456', 'abcdef', 'A1b2C3']) {
     expect(isEventCode(event)).toBe(true)
     expect(advancedCodeKind(event)).toBe('event')

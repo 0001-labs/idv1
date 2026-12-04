@@ -43,6 +43,7 @@ export const ADVANCED_SPACE = (() => {
     letters ** 2 * digits ** 4 +
     letters ** 4 * digits ** 2 +
     digits ** 2 * letters ** 4 +
-    letters ** 2 * digits ** 2 * ((letters + digits) ** 2 - digits ** 2)
+    letters ** 2 * digits ** 2 * ((letters + digits) ** 2 - digits ** 2) +
+    digits * letters ** 5
   return { all, shapes, events: all - shapes } as const
 })()

@@ -7,6 +7,7 @@ export const ID_SPACE = {
   products: LETTERS ** 4 * DIGITS ** 2,
   lists: DIGITS ** 2 * CAPITALS ** 4,
   items: LETTERS ** 2 * DIGITS ** 2 * ((LETTERS + DIGITS) ** 2 - DIGITS ** 2),
+  projects: DIGITS * LETTERS ** 5,
 } as const
 
 export type IdSpaceKind = keyof typeof ID_SPACE

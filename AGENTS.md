@@ -4,7 +4,7 @@
 
 Ezo list: [`35nuCA`](https://ezo.gs/35nuCA) (IDv1), where this project's documentation lives.
 
-The scheme for codes in 0001's products: short codes whose shape says what they name (an account `Jo4712`, a product `AbCd12`, a list `12ABCD`, an item `Ab12Cd`), how many of each there can be, the words a code must never spell, and the scannable code that carries them. Built from Ezo's (`shared/userCode.ts`, `shared/ezoIdSpace.ts`, `shared/codeWords.ts`, `shared/scanCode.ts`, `shared/scanCodeDrawing.ts`, `generateItemId`/`generateListId` in `convex/app.ts`), which Peer and Ins copied as `shared/ids.ts`. It has nothing to do with signing in: that is Sign-in (`/Users/joachim/0001/Sign-in`). Open source under MIT at https://github.com/0001-labs/IDv1 and on npm as `@0001-labs/idv1`, so nothing personal and no product addresses go in it. `README.md` is the guide and includes the proposed numeric-reference message format.
+The scheme for codes in 0001's products: short codes whose shape says what they name (an account `Jo4712`, a product `AbCd12`, a list `12ABCD`, an item `Ab12Cd`), how many of each there can be, the words a code must never spell, and the scannable code that carries them. Built from Ezo's (`shared/userCode.ts`, `shared/ezoIdSpace.ts`, `shared/codeWords.ts`, `shared/scanCode.ts`, `shared/scanCodeDrawing.ts`, `generateItemId`/`generateListId` in `convex/app.ts`), which Peer and Ins copied as `shared/ids.ts`. It has nothing to do with signing in: that is Sign-in (`/Users/joachim/0001/Sign-in`). Open source under MIT at https://github.com/0001-labs/idv1 and on npm as `@0001-labs/idv1`, so nothing personal and no product addresses go in it. `README.md` covers code shapes, junctions and the proposed numeric-reference message format.
 
 ## System parts
 
@@ -18,11 +18,13 @@ System node: `id1` ([map](https://system.0001.dev/system?focus=id1)). Follow the
 
 - `vp run check` — type-check
 - `vp test run` — the tests
-- `vp run release patch|minor|major|alpha` — publish to npm (`scripts/release.mjs`, the same file in Aa, Design system 1, IDv1, Drag and Worktrees; `current` for the first release, `--dry-run` to rehearse)
+- `vp run release patch|minor|major|alpha` — publish to npm (`scripts/release.mjs`, the same file in Aa, Design system 1, Drag and IDv1; `current` for the first release, `--dry-run` to rehearse)
+
+Run `vp run release patch --dry-run` from a clean `main` to check, test, build and pack the proposed version locally. Drop `--dry-run` to commit the version locally and push a tag containing the npm archive and its publish workflow. GitHub Actions publishes that archive through npm trusted publishing. Watch the workflow and confirm the version with `npm view`. Use `current` to retry a failed push of a prepared release. Rerun a failed workflow from GitHub Actions.
 
 ## Putting it in a product
 
-Copy it with Sync 1: `"ID 1": { "ids": { "to": "shared/idv1" } }` in the product's `sync.json`, then `sync1`. The folder belongs to the copy whole; never edit it. The product keeps its own database side: drawing a candidate until it is free, the `code` field and its `by_code` index, a backfill, and its own words for the kinds (Peer calls an item a listing, Ins a clip and a list a category). Choose the shape by what the thing is, as README's "Which shape for what you build" table says: a person is an account, something that holds things is a list, one thing kept is an item. Draw codes with `codeCandidate(kind)` and read them with `isCodeOf(kind, …)` rather than a product's own patterns.
+Copy it with Sync 1: `"ID 1": { "ids": { "to": "shared/idv1" } }` in the product's `sync.json`, then `sync1`. The folder belongs to the copy whole; never edit it. The product keeps its own database side: drawing a candidate until it is free, the `code` field and its `by_code` index, a backfill, and its own words for the kinds (Peer calls an item a listing, Ins a clip and a list a category). Choose the shape by what the thing is, as README's Templates table says: a person is an account, something that holds things is a list, one thing kept is an item. Draw codes with `codeCandidate(kind)` or a template that keeps README's rules, and read them with `isCodeOf(kind, …)` rather than a product's own patterns.
 
 ## Git commits
 
@@ -31,3 +33,5 @@ Copy it with Sync 1: `"ID 1": { "ids": { "to": "shared/idv1" } }` in the product
 ## GitHub Communication
 
 - Never write comments on GitHub. The PR description is the only allowed PR text, and it must stay minimal.
+
+README.md owns the five-shape identifier design; message-format fixtures are separate from identifier rules.

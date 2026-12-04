@@ -1,11 +1,11 @@
 {
   "name": "@0001-labs/idv1",
-  "version": "0.3.1",
+  "version": "0.3.5",
   "description": "An ID system for short, memorable IDs that are easy to keep unique.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/0001-labs/IDv1.git"
+    "url": "git+https://github.com/0001-labs/idv1.git"
   },
   "files": [
     "src/",

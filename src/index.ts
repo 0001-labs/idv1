@@ -1,4 +1,5 @@
 export * from './shapes'
 export * from './space'
+export * from './junction'
 export * from './words'
 export * from './scanCode'

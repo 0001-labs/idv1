@@ -55,3 +55,13 @@ test('a candidate is drawn by the kind it names, and read back as that kind', ()
   expect(codeCandidate('account', { letters: 'Le', random })).toMatch(/^Le\d{4}$/)
   expect(isCodeOf('list', 'Ab12Cd')).toBe(false)
 })
+
+test('a project is a digit and five letters, a shape of its own', () => {
+  expect(codeKind('1Syste')).toBe('project')
+  expect(codeKind('1EZOXX')).toBe('project')
+  for (const other of ['12Syst', 'Sy10Fl', 'Jo4712', 'Clau01']) expect(codeKind(other)).not.toBe('project')
+  let seed = 7
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+  for (let i = 0; i < 500; i++) expect(codeKind(codeCandidate('project', { random }))).toBe('project')
+  expect(codeCandidate('project', { letters: 'System', random }).slice(1)).toBe('Syste')
+})
