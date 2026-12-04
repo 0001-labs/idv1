@@ -1,201 +1,125 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 const args = process.argv.slice(2).filter((arg) => arg !== '--')
 const dryRun = args.includes('--dry-run')
-const bump = args.find((arg) => !arg.startsWith('--'))
-const usage = 'Usage: vp run release patch|minor|major|alpha|current|<version> [--dry-run]'
-
 const root = process.cwd()
-const pkgPath = resolve(root, 'package.json')
-const pkgText = readFileSync(pkgPath, 'utf8')
-const pkg = JSON.parse(pkgText)
+const workflow = '.github/workflows/release.yml'
 
-function run(command, commandArgs, { env, quiet, cwd = root } = {}) {
-  const result = spawnSync(command, commandArgs, {
-    cwd,
+function run(command, args, { cwd = root, env = {}, quiet = false } = {}) {
+  const result = spawnSync(command, args, {
+    cwd, env: { ...process.env, ...env }, encoding: 'utf8',
     stdio: quiet ? 'pipe' : 'inherit',
-    encoding: 'utf8',
-    env: { ...process.env, ...env },
   })
-  return { ok: result.status === 0, out: (result.stdout ?? '').trim(), err: (result.stderr ?? '').trim() }
-}
-
-function must(command, commandArgs, options) {
-  const result = run(command, commandArgs, options)
-  if (!result.ok) throw new Error(`${command} ${commandArgs.join(' ')} failed${result.err ? `:\n${result.err}` : ''}`)
-  return result.out
-}
-
-const SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/
-
-function next(version, kind) {
-  const match = SEMVER.exec(version)
-  if (!match) throw new Error(`package.json has no semantic version: ${version}`)
-  const [major, minor, patch] = match.slice(1, 4).map(Number)
-  const pre = match[4]
-  if (kind === 'current') return version
-  if (SEMVER.test(kind)) return kind
-  if (kind === 'major') return pre && minor === 0 && patch === 0 ? `${major}.0.0` : `${major + 1}.0.0`
-  if (kind === 'minor') return pre && patch === 0 ? `${major}.${minor}.0` : `${major}.${minor + 1}.0`
-  if (kind === 'patch') return pre ? `${major}.${minor}.${patch}` : `${major}.${minor}.${patch + 1}`
-  if (kind === 'alpha') {
-    const count = /^alpha\.(\d+)$/.exec(pre ?? '')
-    if (count) return `${major}.${minor}.${patch}-alpha.${Number(count[1]) + 1}`
-    return pre ? `${major}.${minor}.${patch}-alpha.0` : `${major}.${minor}.${patch + 1}-alpha.0`
+  if (result.status !== 0) {
+    const detail = result.error?.message || result.stderr?.trim()
+    throw new Error(`${command} ${args.join(' ')} failed${detail ? `: ${detail}` : ''}`)
   }
-  throw new Error(usage)
+  return result.stdout?.trim()
 }
 
-function compare(a, b) {
-  const [, ...x] = SEMVER.exec(a)
-  const [, ...y] = SEMVER.exec(b)
-  for (let i = 0; i < 3; i++) if (Number(x[i]) !== Number(y[i])) return Number(x[i]) - Number(y[i])
-  if (!x[3] || !y[3]) return (x[3] ? -1 : 0) + (y[3] ? 1 : 0)
-  return x[3].localeCompare(y[3], 'en', { numeric: true })
+function git(args, options = {}) {
+  return run('git', args, { quiet: true, ...options })
 }
 
-function step(title) {
-  console.log(`\n→ ${title}`)
+function versionMajor(version) {
+  const match = /^(0|[1-9]\d*)\.\d+\.\d+(?:[-+][\w.+-]+)?$/.exec(version)
+  if (!match || !Number.isSafeInteger(Number(match[1]))) throw new Error(`Invalid npm version: ${version}`)
+  return Number(match[1])
 }
 
-function fail(message) {
-  console.error(`\n✗ ${message}`)
-  process.exit(1)
-}
-
-if (!bump) {
-  console.log(`${pkg.name} is at ${pkg.version}.\n${usage}`)
-  process.exit(1)
-}
-
-const from = pkg.version
-let to
-try {
-  to = next(from, bump)
-} catch (error) {
-  fail(error.message)
-}
-if (compare(to, from) < 0) fail(`${to} is lower than ${from}`)
-if (from.startsWith('0.') && to.split('.').slice(0, 2).join('.') !== from.split('.').slice(0, 2).join('.') && !args.includes('--allow-minor')) fail(`Before 1.0 every release is a patch: ${from} → ${next(from, 'patch')}. A minor or major needs Joachim's word; then pass --allow-minor.`)
-const pre = SEMVER.exec(to)[4]
-const tag = pre ? pre.split('.')[0] : 'latest'
-if (!/^[a-z][a-z0-9-]*$/i.test(tag)) fail(`Invalid npm distribution tag: ${tag}`)
-
-const gitTag = `v${to}`
-const tagRef = `refs/tags/${gitTag}`
-
-console.log(`${pkg.name}: ${from} → ${to} (npm tag ${tag})${dryRun ? ', dry run' : ''}`)
-
-step('Checking')
-if (resolve(must('git', ['rev-parse', '--show-toplevel'], { quiet: true })) !== root) {
-  fail('Run the release from the package repository root.')
-}
-if (must('git', ['branch', '--show-current'], { quiet: true }) !== 'main') {
-  fail('Release from main.')
-}
-if (must('git', ['status', '--porcelain'], { quiet: true })) {
-  fail('The repository has uncommitted changes. Commit them before preparing a release.')
-}
-const tagged = run('git', ['rev-parse', '-q', '--verify', `${tagRef}^{commit}`], { quiet: true })
-const head = must('git', ['rev-parse', 'HEAD'], { quiet: true })
-if (tagged.ok) {
-  const tagMessage = must('git', ['for-each-ref', '--format=%(contents)', tagRef], { quiet: true })
-  const legacyMessage = must('git', ['log', '-1', '--format=%B', tagged.out], { quiet: true })
-  const source = `Source commit: ${head}`
-  if (to !== from || ![tagMessage, legacyMessage].some((message) => message.split('\n').includes(source))) {
-    fail(`The tag ${gitTag} already points to another release. Check the tag and its GitHub Actions run.`)
-  }
-}
-
-const registry = 'https://registry.npmjs.org'
-try {
-  const response = await globalThis.fetch(`${registry}/${encodeURIComponent(pkg.name)}/${to}`, {
-    signal: globalThis.AbortSignal.timeout(15000),
+async function checkOrder(name, number, tag) {
+  const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(name)}`, {
+    headers: { accept: 'application/vnd.npm.install-v1+json' },
+    signal: AbortSignal.timeout(15000),
   })
-  if (response.ok) fail(`${pkg.name}@${to} is already on npm`)
-  if (response.status !== 404) fail(`npm returned HTTP ${response.status} while checking ${pkg.name}@${to}.`)
-} catch (error) {
-  fail(`Could not check ${pkg.name}@${to} on npm: ${error.message}`)
+  if (!response.ok) throw new Error(`npm returned HTTP ${response.status} for ${name}.`)
+  const registry = await response.json()
+  const majors = Object.keys(registry.versions).map(versionMajor)
+  if (!majors.length) throw new Error(`No published npm versions found for ${name}.`)
+  const next = Math.max(...majors) + 1
+  if (number !== next) throw new Error(`The next npm release number is ${next}; found Release ${number}.`)
+
+  const refs = git(['ls-remote', '--refs', '--tags', 'origin', 'refs/tags/v*'])
+  const remote = [...refs.matchAll(/\trefs\/tags\/(.+)/g)].map((match) => match[1])
+  const local = git(['tag', '--list', 'v*']).split('\n')
+  for (const existing of [...remote, ...local.filter((ref) => ref !== tag)]) {
+    if (/^v\d/.test(existing) && versionMajor(existing.slice(1)) >= number) {
+      throw new Error(`Release ${number} is already covered by tag ${existing}. Check its GitHub Actions run.`)
+    }
+  }
+  return local.includes(tag)
 }
 
-function prepareRelease() {
-  const archiveDirectory = mkdtempSync(join(tmpdir(), 'npm-release-'))
-  const changedFiles = () => must('git', ['diff', '--name-only', '-z'], { quiet: true }).split('\0').filter(Boolean)
-  let touched = []
+function prepareArchive(manifest, version, source, tag, subject, retry) {
+  const directory = mkdtempSync(join(tmpdir(), 'idv1-release-'))
   try {
-    if (to !== from) {
-      step(`Writing ${to}`)
-      pkg.version = to
-      writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + (pkgText.endsWith('\n') ? '\n' : ''))
-      touched = ['package.json']
-    }
-    const env = { CI: 'true', RELEASE_FROM: from, RELEASE_TO: to }
-    if (pkg.scripts?.['release:sync']) {
-      step('vp run release:sync')
-      try {
-        must('vp', ['run', 'release:sync'], { env })
-      } finally {
-        touched = changedFiles()
-      }
-    }
-    const check = pkg.scripts?.['release:check'] ? 'release:check' : 'check'
-    for (const script of [check, 'test', 'build', 'prepublishOnly']) {
-      if (!pkg.scripts?.[script]) continue
-      step(`vp run ${script}`)
-      must('vp', ['run', script], { env })
-    }
-    step(`Packing ${pkg.name}@${to}`)
-    must('pnpm', ['pack', '--pack-destination', archiveDirectory])
-    const archives = readdirSync(archiveDirectory).filter(file => file.endsWith('.tgz'))
+    const sourceTar = join(directory, 'source.tar')
+    git(['archive', '--format=tar', `--output=${sourceTar}`, source])
+    run('tar', ['-xf', sourceTar, '-C', directory])
+    writeFileSync(join(directory, 'package.json'), JSON.stringify({ ...manifest, version }, null, 2) + '\n')
+    run('pnpm', ['pack', '--pack-destination', directory], { cwd: directory })
+    const archives = readdirSync(directory).filter((file) => file.endsWith('.tgz'))
     if (archives.length !== 1) throw new Error('Packing must produce exactly one npm archive.')
+    const archive = join(directory, archives[0])
+    const packed = JSON.parse(run('tar', ['-xOf', archive, 'package/package.json'], { quiet: true }))
+    if (packed.name !== manifest.name || packed.version !== version) throw new Error('The npm archive has the wrong name or version.')
 
-    if (dryRun) return
-    const subject = `release ${pkg.name} ${to}`.toLowerCase()
-    if (touched.length) {
-      step(`Committing ${to}`)
-      must('git', ['commit', '-m', subject, '--', ...touched])
-      const message = must('git', ['log', '-1', '--format=%B'], { quiet: true })
-      if (/^Co-authored-by:/im.test(message)) throw new Error('Remove the Co-authored-by trailer before continuing.')
-    }
-
-    const index = { quiet: true, env: { GIT_INDEX_FILE: join(archiveDirectory, 'index') } }
-    const workflow = '.github/workflows/release.yml'
-    const archive = must('git', ['hash-object', '-w', '--no-filters', join(archiveDirectory, archives[0])], index)
-    const revision = must('git', ['rev-parse', 'HEAD'], index)
-    const workflowBlob = must('git', ['rev-parse', `${revision}:${workflow}`], index)
-    must('git', ['update-index', '--add', '--cacheinfo', `100644,${archive},package.tgz`], index)
-    must('git', ['update-index', '--add', '--cacheinfo', `100644,${workflowBlob},${workflow}`], index)
-    const tree = must('git', ['write-tree'], index)
-    const release = must('git', ['commit-tree', tree, '-m', subject], index)
-    must('git', ['tag', '-a', gitTag, release, '-m', `${pkg.name} ${to}`, '-m', `Source commit: ${revision}`])
+    if (dryRun || retry) return
+    const index = { env: { GIT_INDEX_FILE: join(directory, 'index') } }
+    const blob = git(['hash-object', '-w', '--no-filters', archive], index)
+    const workflowBlob = git(['rev-parse', `${source}:${workflow}`], index)
+    git(['update-index', '--add', '--cacheinfo', `100644,${blob},package.tgz`], index)
+    git(['update-index', '--add', '--cacheinfo', `100644,${workflowBlob},${workflow}`], index)
+    const tree = git(['write-tree'], index)
+    const release = git(['commit-tree', tree, '-m', subject], index)
+    git(['tag', '-a', tag, release, '-m', subject, '-m', `Source commit: ${source}`])
   } finally {
-    rmSync(archiveDirectory, { recursive: true, force: true })
-    if (touched.length) must('git', ['restore', '--worktree', '--', ...touched])
+    rmSync(directory, { recursive: true, force: true })
   }
 }
 
 try {
-  if (!tagged.ok || dryRun) prepareRelease()
+  if (args.some((arg) => arg !== '--dry-run')) throw new Error('Usage: vp run release [--dry-run]')
+  if (resolve(git(['rev-parse', '--show-toplevel'])) !== root) throw new Error('Run from the IDv1 repository root.')
+  if (git(['branch', '--show-current']) !== 'main') throw new Error('Release from main.')
+  if (git(['status', '--porcelain'])) throw new Error('Commit the release source before preparing it.')
+
+  const source = git(['rev-parse', 'HEAD'])
+  const { releaseNumber, ...manifest } = JSON.parse(git(['show', `${source}:package.json`]))
+  if (!Number.isSafeInteger(releaseNumber) || releaseNumber < 1 || 'version' in manifest) {
+    throw new Error('Set one positive integer releaseNumber in package.json.')
+  }
+  const version = `${releaseNumber}.0.0`
+  const tag = `v${version}`
+  const subject = `${manifest.name} Release ${releaseNumber}`
+  console.log(`${subject} → npm ${version}${dryRun ? ' (dry run)' : ''}`)
+
+  const retry = await checkOrder(manifest.name, releaseNumber, tag)
+  const tagRef = `refs/tags/${tag}`
+  if (retry && !git(['for-each-ref', '--format=%(contents)', tagRef]).split('\n').includes(`Source commit: ${source}`)) {
+    throw new Error(`${tag} was prepared from a different commit.`)
+  }
+
+  if (dryRun || !retry) {
+    run('vp', ['run', 'check'], { env: { CI: 'true' } })
+    run('vp', ['run', 'test'], { env: { CI: 'true' } })
+    if (git(['status', '--porcelain']) || git(['rev-parse', 'HEAD']) !== source) {
+      throw new Error('The release source changed during verification.')
+    }
+    prepareArchive(manifest, version, source, tag, subject, retry)
+  }
+
+  if (dryRun) {
+    console.log(`Dry run passed for ${subject}.`)
+  } else {
+    run('git', ['push', '--no-follow-tags', 'origin', tagRef])
+    console.log(`Pushed ${tag}. Watch the publish: gh run list --workflow release.yml --branch ${tag}`)
+  }
 } catch (error) {
-  fail(error.message)
+  console.error(error.message)
+  process.exitCode = 1
 }
-
-if (dryRun) {
-  console.log(`\n✓ Dry run passed. \`vp run release ${bump}\` queues ${pkg.name}@${to} for publishing.`)
-  process.exit(0)
-}
-
-try {
-  step(`Pushing ${gitTag}`)
-  must('git', ['push', '--no-follow-tags', 'origin', tagRef])
-} catch (error) {
-  fail(`${error.message}\nAfter fixing the error, retry with \`vp run release current\`.`)
-}
-
-console.log(`\n✓ Pushed ${gitTag}. GitHub Actions publishes ${pkg.name}@${to} under "${tag}".`)
-console.log(`  Watch the publish: gh run list --workflow release.yml --branch ${gitTag}`)
-console.log(`  Verify the version: npm view ${pkg.name}@${to} version`)

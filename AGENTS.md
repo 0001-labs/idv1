@@ -20,9 +20,11 @@ System node: `id1` ([map](https://system.0001.dev/system?focus=id1)). Follow the
 
 - `vp run check` — type-check
 - `vp test run` — the tests
-- `vp run release patch|minor|major|alpha` — publish to npm (`scripts/release.mjs`, the same file in Aa, Design system 1, Drag and IDv1; `current` for the first release, `--dry-run` to rehearse)
+- `vp run release --dry-run` — check, test and pack the committed release locally
 
-Run `vp run release patch --dry-run` from a clean `main` to check, test, build and pack the proposed version locally. Drop `--dry-run` to commit the version locally and push a tag containing the npm archive and its publish workflow. GitHub Actions publishes that archive through npm trusted publishing. Watch the workflow and confirm the version with `npm view`. Use `current` to retry a failed push of a prepared release. Rerun a failed workflow from GitHub Actions.
+`package.json` holds the release number. Commit its next integer on `main` and explain breaking API changes in the release notes. Packing turns Release N into npm version `N.0.0`, so range consumers choose when to move to the new release. IDv1 uses its own runner during the pilot.
+
+When publishing is approved, run `vp run release` from the same clean commit. It pushes the npm archive and workflow under the derived tag for GitHub Actions to publish. Retry a failed push from that commit with the same command. Rerun a failed publish in GitHub Actions and verify the version on npm.
 
 ## Putting it in a product
 
