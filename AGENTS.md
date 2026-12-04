@@ -6,7 +6,7 @@ Ezo list: [`35nuCA`](https://ezo.gs/35nuCA) (IDv1), where this project's documen
 
 The five-shape identifier library: Account `LLNNNN`, List `NNLLLL`, Project `LLLLNN`, Item `LLNNXX` with a nonnumeric final pair, and Event as the remaining exact six ASCII base62 strings. `parseCode` owns classification and branding; generators, junctions and scan readers use it. `space.ts` counts structural capacity before filters. Public MIT source on GitHub and npm: no personal identifiers or product addresses in library code. Identifiers do not confer access. The [public specification](https://idv1.0001.dev/docs/spec) owns the identifier design; README covers package usage. App wire formats remain separate.
 
-This is a breaking source revision, not a published npm release. Consumers pinned to 0.3.5 or copied by Sync 1 are unchanged. Before upgrading them, replace imports from `advanced`, Product APIs and studio-specific account reservations with their intended current APIs or application-owned policies. Do not sync consumers as part of a package-only task.
+Release 1 changes the five-shape API. See README for migration from 0.3.x. Sync 1 copies and dependency pins move only when a consumer explicitly upgrades.
 
 ## System parts
 
