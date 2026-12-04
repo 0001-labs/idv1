@@ -4,7 +4,9 @@
 
 Ezo list: [`35nuCA`](https://ezo.gs/35nuCA) (IDv1), where this project's documentation lives.
 
-The scheme for codes in 0001's products: short codes whose shape says what they name (an account `Jo4712`, a product `AbCd12`, a list `12ABCD`, an item `Ab12Cd`), how many of each there can be, the words a code must never spell, and the scannable code that carries them. Built from Ezo's (`shared/userCode.ts`, `shared/ezoIdSpace.ts`, `shared/codeWords.ts`, `shared/scanCode.ts`, `shared/scanCodeDrawing.ts`, `generateItemId`/`generateListId` in `convex/app.ts`), which Peer and Ins copied as `shared/ids.ts`. It has nothing to do with signing in: that is Sign-in (`/Users/joachim/0001/Sign-in`). Open source under MIT at https://github.com/0001-labs/idv1 and on npm as `@0001-labs/idv1`, so nothing personal and no product addresses go in it. `README.md` covers code shapes, junctions and the proposed numeric-reference message format.
+The five-shape identifier library: Account `LLNNNN`, List `NNLLLL`, Project `LLLLNN`, Item `LLNNXX` with a nonnumeric final pair, and Event as the remaining exact six ASCII base62 strings. `parseCode` owns classification and branding; generators, junctions and scan readers use it. `space.ts` counts structural capacity before filters. Public MIT source on GitHub and npm: no personal identifiers or product addresses in library code. Identifiers do not confer access. README owns the design; app wire formats remain separate.
+
+This is a breaking source revision, not a published npm release. Consumers pinned to 0.3.5 or copied by Sync 1 are unchanged. Before upgrading them, replace imports from `advanced`, Product APIs and studio-specific account reservations with their intended current APIs or application-owned policies. Do not sync consumers as part of a package-only task.
 
 ## System parts
 

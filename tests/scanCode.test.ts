@@ -1,3 +1,4 @@
+import { codeKind } from '../src/shapes'
 import { expect, test } from 'vite-plus/test'
 import {
   StableScan, decodeScanCode, encodeScanCode, isListScanId, isSupportedScanId, isUserScanId,
@@ -12,6 +13,7 @@ test('web code matches the native scanner format exactly', () => {
   expect(encodeScanCode('Jo4712')).toHaveLength(64)
   expect(encodeScanCode('Jo4712')).not.toEqual(encodeScanCode('jo4712'))
   expect(encodeScanCode('invalid')).toBeNull()
+  expect(encodeScanCode('Al4821\n')).toBeNull()
 })
 
 test('decoder round-trips every ID and matches the playground vector', () => {
@@ -31,15 +33,15 @@ test('rejects every single-bit change without repair', () => {
   expect(decodeScanCode([...bits].reverse())).toBeNull()
 })
 
-test('accepts profile and list codes but not items', () => {
+test('accepts all five shapes and keeps profile classification Account-only', () => {
   expect(isSupportedScanId('Jo4712')).toBe(true)
   expect(isSupportedScanId('69XQIL')).toBe(true)
-  expect(isSupportedScanId('Ab12Xy')).toBe(false)
+  expect(isSupportedScanId('Ab12Xy')).toBe(true)
   expect(isSupportedScanId('Jo471')).toBe(false)
   expect(isListScanId('Jo4712')).toBe(false)
   expect(isListScanId('53sdLT')).toBe(true)
   expect(isUserScanId('Jo4712')).toBe(true)
-  expect(isUserScanId('AbCd12')).toBe(true)
+  expect(isUserScanId('AbCd12')).toBe(false)
   expect(isSupportedScanId('AbCd12')).toBe(true)
   expect(isListScanId('AbCd12')).toBe(false)
   expect(isUserScanId('Ab12Cd')).toBe(false)
@@ -156,7 +158,7 @@ test('a code under words is read past them: a header cell in two tones with its 
   expect(sampleWrittenScanCode(640, 480, upright, rect)).toBe(id)
   expect(sampleWrittenScanCode(640, 480, upright, [160, 200, 480, 200, 480, 280, 160, 280])).toBe(id)
   const item = bitsFor('Ab12Cd')
-  expect(sampleWrittenScanCode(640, 480, (x, y) => (x < 160 || x >= 480 || y < 200 || y >= 280 ? 244 : item[Math.floor((y - 200) / 20) * 16 + Math.floor((x - 160) / 20)] ? 208 : 172), rect)).toBeNull()
+  expect(sampleWrittenScanCode(640, 480, (x, y) => (x < 160 || x >= 480 || y < 200 || y >= 280 ? 244 : item[Math.floor((y - 200) / 20) * 16 + Math.floor((x - 160) / 20)] ? 208 : 172), rect)).toBe('Ab12Cd')
   expect(sampleWrittenScanCode(640, 480, upright, { x: 160, y: 200, width: 64, height: 16 })).toBeNull()
 })
 
@@ -189,4 +191,16 @@ test('only accepts three consecutive matching frames', () => {
   expect(scan.accept('69XQIL')).toBeNull()
   expect(scan.accept('69XQIL')).toBe('69XQIL')
   expect(scan.accept('53sdLT')).toBeNull()
+})
+
+test('scan payloads round-trip and classify every current shape through the parser', () => {
+  const examples = [['Al4821', 'account'], ['18vwIN', 'list'], ['ARbd42', 'project'], ['is31Km', 'item'], ['tcGE8q', 'event'], ['1Syste', 'event']] as const
+  for (const [id, kind] of examples) {
+    const decoded = decodeScanCode(bitsFor(id))
+    expect(decoded).toBe(id)
+    expect(codeKind(decoded)).toBe(kind)
+    expect(isSupportedScanId(id)).toBe(true)
+    const bits = bitsFor(id)
+    expect(sampleWrittenScanCode(320, 80, (x, y) => bits[Math.floor(y / 20) * 16 + Math.floor(x / 20)] ? 30 : 245, { x: 0, y: 0, width: 320, height: 80 })).toBe(id)
+  }
 })

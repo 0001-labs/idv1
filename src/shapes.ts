@@ -1,35 +1,59 @@
+import { blockedCodeLetters, blockedProjectCode } from './words'
+
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 export const CAPITALS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 export const DIGITS = '0123456789'
+export const ALPHABET = DIGITS + LETTERS
 
-export const NAME_CODE = /^[A-Za-z]{2}\d{4}$/
-export const PRODUCT_CODE = /^[A-Za-z]{4}\d{2}$/
-export const ACCOUNT_CODE = /^(?:[A-Za-z]{2}\d{4}|[A-Za-z]{4}\d{2})$/
-export const LIST_CODE = /^\d{2}[A-Za-z]{4}$/
-export const ITEM_CODE = /^[A-Za-z]{2}\d{2}(?:[A-Za-z][A-Za-z0-9]|\d[A-Za-z])$/
-export const PROJECT_CODE = /^\d[A-Za-z]{5}$/
+export const ACCOUNT_CODE = /^[A-Za-z]{2}[0-9]{4}(?![\s\S])/
+export const LIST_CODE = /^[0-9]{2}[A-Za-z]{4}(?![\s\S])/
+export const PROJECT_CODE = /^[A-Za-z]{4}[0-9]{2}(?![\s\S])/
+export const ITEM_CODE = /^[A-Za-z]{2}[0-9]{2}(?:[A-Za-z][A-Za-z0-9]|[0-9][A-Za-z])(?![\s\S])/
+export const ANY_CODE = /^[A-Za-z0-9]{6}(?![\s\S])/
+export const EVENT_CODE = new RegExp(`^(?!${[ACCOUNT_CODE, LIST_CODE, PROJECT_CODE, ITEM_CODE].map(pattern => pattern.source.slice(1)).join('|')})[A-Za-z0-9]{6}(?![\\s\\S])`)
 
-import { blockedCodeLetters, blockedProductCode } from './words'
+export type CodeKind = 'account' | 'list' | 'project' | 'item' | 'event'
+declare const idBrand: unique symbol
+export type Id<K extends CodeKind = CodeKind> = string & { readonly [idBrand]: K }
+export type AccountId = Id<'account'>
+export type ListId = Id<'list'>
+export type ProjectId = Id<'project'>
+export type ItemId = Id<'item'>
+export type EventId = Id<'event'>
+export type ParsedCode = { [K in CodeKind]: { kind: K; id: Id<K> } }[CodeKind]
 
-export type CodeKind = 'account' | 'product' | 'list' | 'item' | 'project'
+export const CODE_PATTERN = { account: ACCOUNT_CODE, list: LIST_CODE, project: PROJECT_CODE, item: ITEM_CODE, event: EVENT_CODE } as const
 
-export const isAccountCode = (value: string): boolean => ACCOUNT_CODE.test(value)
-export const isProductCode = (value: string): boolean => PRODUCT_CODE.test(value)
-export const isListCode = (value: string): boolean => LIST_CODE.test(value)
-export const isItemCode = (value: string): boolean => ITEM_CODE.test(value)
-export const isProjectCode = (value: string): boolean => PROJECT_CODE.test(value)
-
-export function codeKind(value: string): CodeKind | null {
-  if (NAME_CODE.test(value)) return 'account'
-  if (PRODUCT_CODE.test(value)) return 'product'
-  if (LIST_CODE.test(value)) return 'list'
-  if (ITEM_CODE.test(value)) return 'item'
-  if (PROJECT_CODE.test(value)) return 'project'
-  return null
+export function parseCode(value: unknown): ParsedCode | null {
+  if (typeof value !== 'string' || !ANY_CODE.test(value)) return null
+  for (const kind of ['account', 'list', 'project', 'item'] as const) {
+    if (CODE_PATTERN[kind].test(value)) return { kind, id: value } as ParsedCode
+  }
+  return { kind: 'event', id: value as EventId }
 }
 
-type Random = () => number
-const pick = (chars: string, random: Random) => chars[Math.floor(random() * chars.length)]
+export const codeKind = (value: unknown): CodeKind | null => parseCode(value)?.kind ?? null
+export const isCodeOf = <K extends CodeKind>(kind: K, value: unknown): value is Id<K> => codeKind(value) === kind
+export const isAccountCode = (value: unknown): value is AccountId => isCodeOf('account', value)
+export const isListCode = (value: unknown): value is ListId => isCodeOf('list', value)
+export const isProjectCode = (value: unknown): value is ProjectId => isCodeOf('project', value)
+export const isItemCode = (value: unknown): value is ItemId => isCodeOf('item', value)
+export const isEventCode = (value: unknown): value is EventId => isCodeOf('event', value)
+
+export type Random = () => number
+
+export function secureRandom(): number {
+  const value = new Uint32Array(1)
+  globalThis.crypto.getRandomValues(value)
+  return value[0] / 2 ** 32
+}
+
+const pick = (chars: string, random: Random): string => {
+  const value = random()
+  if (!Number.isFinite(value) || value < 0 || value >= 1) throw new RangeError('Random values must be in [0, 1).')
+  return chars[Math.floor(value * chars.length)]
+}
+const draw = (chars: string, count: number, random: Random) => Array.from({ length: count }, () => pick(chars, random)).join('')
 
 const PLAIN: Record<string, string> = { ø: 'o', æ: 'a', œ: 'o', ß: 's', ð: 'd', þ: 't', ł: 'l', đ: 'd', ı: 'i' }
 
@@ -49,68 +73,33 @@ export function nameLetters(name: string, email = ''): string | null {
   return null
 }
 
-export function accountCodeCandidate(letters: string | null, random: Random = Math.random): string {
-  const start = letters ?? pick(LETTERS, random) + pick(LETTERS, random)
-  for (;;) {
-    const code = start + String(Math.floor(random() * 10000)).padStart(4, '0')
-    if (!isReservedAccountCode(code)) return code
+export function codeCandidate<K extends CodeKind>(kind: K, options: { letters?: string | null; random?: Random } = {}): Id<K> {
+  const random = options.random ?? secureRandom
+  const prefix = options.letters ?? ''
+  if (prefix && (!['account', 'project'].includes(kind) || !/^[A-Za-z]{2}(?![\s\S])/.test(prefix))) {
+    throw new Error('A prefix must be exactly two ASCII letters for an Account or Project.')
   }
-}
-
-export const RESERVED_ACCOUNT_CODES = { owner: 'Jo4712', studio: 'Jo0001', onboarding: 'On0001', test: 'Te0001' } as const satisfies Record<string, string>
-
-export type ReservedRole = keyof typeof RESERVED_ACCOUNT_CODES
-
-export const FORMER_RESERVED_ACCOUNT_CODES = ['On4713'] as const
-
-let reserved: Set<string> | undefined
-
-export const isReservedAccountCode = (code: string): boolean =>
-  (reserved ??= new Set([...Object.values(RESERVED_ACCOUNT_CODES), ...FORMER_RESERVED_ACCOUNT_CODES].map(kept => kept.toLowerCase()))).has(code.toLowerCase())
-
-
-export function productCodeCandidate(random: Random = Math.random): string {
   for (let attempt = 0; attempt < 1000; attempt++) {
-    const code = Array.from({ length: 4 }, () => pick(LETTERS, random)).join('') + String(Math.floor(random() * 100)).padStart(2, '0')
-    if (!blockedProductCode(code)) return code
+    let candidate: string
+    switch (kind) {
+      case 'account': candidate = (prefix || draw(LETTERS, 2, random)) + draw(DIGITS, 4, random); break
+      case 'list': candidate = draw(DIGITS, 2, random) + draw(LETTERS, 4, random); break
+      case 'project': candidate = (prefix || draw(LETTERS, 2, random)) + draw(LETTERS, 2, random) + draw(DIGITS, 2, random); break
+      case 'item': candidate = draw(LETTERS, 2, random) + draw(DIGITS, 2, random) + draw(ALPHABET, 2, random); break
+      case 'event': candidate = draw(ALPHABET, 6, random); break
+      default: throw new Error('Unknown IDv1 shape.')
+    }
+    const parsed = parseCode(candidate)
+    if (parsed?.kind === kind && !(kind === 'project' ? blockedProjectCode(candidate) : blockedCodeLetters(candidate))) return parsed.id as Id<K>
   }
-  throw new Error('No product code could be drawn.')
+  throw new Error(`No ${kind} code could be drawn.`)
 }
 
-export function listCodeCandidate(random: Random = Math.random): string {
-  return pick(DIGITS, random) + pick(DIGITS, random) + Array.from({ length: 4 }, () => pick(CAPITALS, random)).join('')
-}
-
-export function itemCodeCandidate(random: Random = Math.random): string {
-  const start = pick(LETTERS, random) + pick(LETTERS, random) + pick(DIGITS, random) + pick(DIGITS, random)
-  const first = pick(LETTERS + DIGITS, random)
-  const second = pick(LETTERS + DIGITS, random)
-  return start + (/\d/.test(first) && /\d/.test(second) ? pick(LETTERS, random) : first) + second
-}
-
-export function projectCodeCandidate(letters: string | null = null, random: Random = Math.random): string {
-  const named = letters ? latinLetters(letters) : ''
-  for (let attempt = 0; attempt < 1000; attempt++) {
-    const drawn = (named + Array.from({ length: 5 }, () => pick(CAPITALS, random).toLowerCase()).join('')).slice(0, 5)
-    const tail = attempt && named ? named.slice(0, 4) + pick(CAPITALS, random).toLowerCase() : drawn
-    const code = pick(DIGITS, random) + tail[0].toUpperCase() + tail.slice(1)
-    if (!blockedCodeLetters(code)) return code
-  }
-  throw new Error('No project code could be drawn.')
-}
-
-export const CODE_PATTERN: Record<CodeKind, RegExp> = { account: ACCOUNT_CODE, product: PRODUCT_CODE, list: LIST_CODE, item: ITEM_CODE, project: PROJECT_CODE }
-
-export const isCodeOf = (kind: CodeKind, value: string): boolean => CODE_PATTERN[kind].test(value)
-
-export function codeCandidate(kind: CodeKind, options: { letters?: string | null; random?: Random } = {}): string {
-  const random = options.random ?? Math.random
-  if (kind === 'account') return accountCodeCandidate(options.letters ?? null, random)
-  if (kind === 'product') return productCodeCandidate(random)
-  if (kind === 'list') return listCodeCandidate(random)
-  if (kind === 'project') return projectCodeCandidate(options.letters ?? null, random)
-  return itemCodeCandidate(random)
-}
+export const accountCodeCandidate = (letters: string | null = null, random: Random = secureRandom): AccountId => codeCandidate('account', { letters, random })
+export const listCodeCandidate = (random: Random = secureRandom): ListId => codeCandidate('list', { random })
+export const projectCodeCandidate = (letters: string | null = null, random: Random = secureRandom): ProjectId => codeCandidate('project', { letters, random })
+export const itemCodeCandidate = (random: Random = secureRandom): ItemId => codeCandidate('item', { random })
+export const eventCodeCandidate = (random: Random = secureRandom): EventId => codeCandidate('event', { random })
 
 export function accountCodeCaseVariants(code: string): string[] {
   const [first, second] = [code[0], code[1]].map(letter => [...new Set([letter.toUpperCase(), letter.toLowerCase()])])

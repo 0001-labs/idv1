@@ -1,4 +1,5 @@
-const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+import { ALPHABET, parseCode } from './shapes'
+const alphabet = ALPHABET
 
 export const scanCodeColumns = 16
 export const scanCodeRows = 4
@@ -14,7 +15,7 @@ export function scanCodeChecksum(bytes: readonly number[]): number {
 }
 
 export function encodeScanCode(id: string): boolean[] | null {
-  if (!/^[A-Za-z0-9]{6}$/.test(id)) return null
+  if (!parseCode(id)) return null
   let value = 0
   for (const character of id) value = value * 62 + alphabet.indexOf(character)
   const bytes = [3]

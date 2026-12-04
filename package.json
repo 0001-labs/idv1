@@ -14,8 +14,7 @@
   ],
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./advanced": "./src/advanced.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "check": "vp exec tsc --noEmit",

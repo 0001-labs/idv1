@@ -1,11 +1,11 @@
-import { isAccountCode, isListCode } from './shapes'
+import { ALPHABET, isAccountCode, isListCode, parseCode, type Id } from './shapes'
 import { scanCodeChecksum, scanCodeColumns, scanCodeRows } from './scanCodeDrawing'
 export { CODE_END_RADIUS, encodeScanCode, scanCodeColumns, scanCodePath, scanCodeRows } from './scanCodeDrawing'
 
-const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+const alphabet = ALPHABET
 const idSpace = 62 ** 6
 
-export function decodeScanCode(bits: readonly boolean[]): string | null {
+export function decodeScanCode(bits: readonly boolean[]): Id | null {
   if (bits.length !== 64) return null
   const bytes: number[] = []
   for (let offset = 0; offset < 64; offset += 8) {
@@ -22,12 +22,12 @@ export function decodeScanCode(bits: readonly boolean[]): string | null {
     id = alphabet[value % 62] + id
     value = Math.floor(value / 62)
   }
-  return id
+  return parseCode(id)?.id ?? null
 }
 
 export const isListScanId = (id: string): boolean => isListCode(id)
 export const isUserScanId = (id: string): boolean => isAccountCode(id)
-export const isSupportedScanId = (id: string): boolean => isListScanId(id) || isUserScanId(id)
+export const isSupportedScanId = (id: string): boolean => parseCode(id) !== null
 
 export type ScanRect = { x: number; y: number; width: number; height: number }
 export type Luminance = (x: number, y: number) => number
@@ -39,7 +39,7 @@ const insetRect = (rect: ScanRect, dx: number, dy: number): ScanRect => ({
 const offsetRect = (rect: ScanRect, dx: number, dy: number): ScanRect => ({ ...rect, x: rect.x + dx, y: rect.y + dy })
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value))
 
-export function sampleScanCode(width: number, height: number, luminance: Luminance, rect?: ScanRect): string | null {
+export function sampleScanCode(width: number, height: number, luminance: Luminance, rect?: ScanRect): Id | null {
   if (width < 80 || height < 20) return null
   const guideWidth = rect?.width ?? width * 0.8
   const guideHeight = rect?.height ?? guideWidth / 4
@@ -102,7 +102,7 @@ export type ScanCorners = readonly [x0: number, y0: number, x1: number, y1: numb
 
 const rectCorners = (rect: ScanRect): ScanCorners => [rect.x, rect.y, rect.x + rect.width, rect.y, rect.x + rect.width, rect.y + rect.height, rect.x, rect.y + rect.height]
 
-export function sampleWrittenScanCode(width: number, height: number, luminance: Luminance, place: ScanRect | ScanCorners): string | null {
+export function sampleWrittenScanCode(width: number, height: number, luminance: Luminance, place: ScanRect | ScanCorners): Id | null {
   const [x0, y0, x1, y1, x2, y2, x3, y3] = 'width' in place ? rectCorners(place) : place
   const cell = Math.min(Math.hypot(x1 - x0, y1 - y0), Math.hypot(x2 - x3, y2 - y3)) / scanCodeColumns
   if (cell < 5) return null
@@ -127,9 +127,9 @@ export function sampleWrittenScanCode(width: number, height: number, luminance: 
     }
     return cells
   }
-  const taken = (dark: readonly boolean[]): string | null => {
+  const taken = (dark: readonly boolean[]): Id | null => {
     const id = decodeScanCode(dark as boolean[]) ?? decodeScanCode(dark.map(bit => !bit))
-    return id && isSupportedScanId(id) ? id : null
+    return id
   }
   const middles = sampled(0.6)
   for (const share of WRITTEN_SHARES) {
@@ -148,7 +148,7 @@ export function sampleWrittenScanCode(width: number, height: number, luminance: 
   }, cell, taken)
 }
 
-function sampleCutScanCode(at: (u: number, v: number) => number, cell: number, taken: (dark: readonly boolean[]) => string | null): string | null {
+function sampleCutScanCode(at: (u: number, v: number) => number, cell: number, taken: (dark: readonly boolean[]) => Id | null): Id | null {
   const n = Math.max(4, Math.min(8, Math.round(cell * 0.8)))
   const count = scanCodeColumns * scanCodeRows, each = n * n
   const light = new Float32Array(count * each)
@@ -381,9 +381,9 @@ export function scanCodeRegions(width: number, height: number, foreground: Chrom
   return result
 }
 
-export type ScanFound = { id: string; rect: ScanRect }
+export type ScanFound = { id: Id; rect: ScanRect }
 
-export function readScanFrame(width: number, height: number, luminance: Luminance, chroma: Chroma): string | null {
+export function readScanFrame(width: number, height: number, luminance: Luminance, chroma: Chroma): Id | null {
   return locateScanFrame(width, height, luminance, chroma)?.id ?? null
 }
 
@@ -441,7 +441,7 @@ export function locateScanFrame(width: number, height: number, luminance: Lumina
   return null
 }
 
-export function readRgbaScanFrame(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number): string | null {
+export function readRgbaScanFrame(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number): Id | null {
   return locateRgbaScanFrame(rgba, width, height)?.id ?? null
 }
 
@@ -466,12 +466,13 @@ export function locateRgbaScanFrame(rgba: Uint8Array | Uint8ClampedArray, width:
 }
 
 export class StableScan {
-  private last: string | null = null
+  private last: Id | null = null
   private count = 0
-  accept(id: string | null): string | null {
-    if (!id) { this.last = null; this.count = 0; return null }
+  accept(id: string | null): Id | null {
+    const parsed = parseCode(id)
+    if (!parsed) { this.last = null; this.count = 0; return null }
     if (id === this.last) this.count++
-    else { this.last = id; this.count = 1 }
-    return this.count >= 3 ? id : null
+    else { this.last = parsed.id; this.count = 1 }
+    return this.count >= 3 ? parsed.id : null
   }
 }

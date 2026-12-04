@@ -7,13 +7,17 @@ npm install @0001-labs/idv1
 ```
 
 ```ts
-import { codeCandidate, codeKind } from '@0001-labs/idv1'
+import { codeCandidate, parseCode } from '@0001-labs/idv1'
 
 const candidate = codeCandidate('item')
-codeKind(candidate) // 'item'
+const parsed = parseCode(candidate)
 ```
 
-Use a unique constraint or a transaction to claim the candidate in your app.
+`parseCode(unknown)` returns a discriminated `{ kind, id }` with a shape-branded TypeScript `Id`, or `null`. `codeKind` and the `isCodeOf`/shape predicates use that parser. Validation establishes syntax, not an assigned record. `AccountId`, `ListId`, `ProjectId`, `ItemId` and `EventId` are distinct types.
+
+`codeCandidate(kind)` draws with Web Crypto and returns the corresponding branded ID. All generators use mixed-case ASCII letters. Account and Project accept an optional exact two-letter prefix, preserving case: `codeCandidate('project', { letters: 'AR' })`. Candidates obey word filters; Project also excludes blocked digit pairs. A bounded draw fails after 1,000 attempts. An injected `random` must return finite numbers in `[0, 1)`. These are candidate generators, not allocators: use a unique constraint or a transaction to claim a candidate in your app.
+
+`ID_SPACE` counts the five structural pools before generation filters; `TOTAL_ID_SPACE` is their sum. Event is part of the main API, without a separate expanded classifier. Scan encoding retains its checksum and payload format, accepts exactly the same six-character IDs, and all scanner paths support all five shapes. Scan results are branded IDs; use `parseCode` to read their kind.
 
 ## Identifier design · five shapes
 
