@@ -20,11 +20,8 @@ System node: `id1` ([map](https://system.0001.dev/system?focus=id1)). Follow the
 
 - `vp run check` — type-check
 - `vp test run` — the tests
-- `vp run release --dry-run` — check, test and pack the committed release locally
-
-`package.json` holds the release number. Commit its next integer on `main` and explain breaking API changes in the release notes. Packing turns Release N into npm version `N.0.0`, so range consumers choose when to move to the new release. IDv1 uses its own runner during the pilot.
-
-When publishing is approved, run `vp run release` from the same clean commit. It pushes the npm archive and workflow under the derived tag for GitHub Actions to publish. Retry a failed push from that commit with the same command. Rerun a failed publish in GitHub Actions and verify the version on npm.
+- `vp run release patch --dry-run` — rehearse the current npm release workflow; see the studio brief for publishing. Use `current` to retry a failed tag push and GitHub Actions to rerun a failed publish
+- `vp run release:pilot` — rehearse numbered releases from a clean `main`. It derives the next integer from npm, checks Git tags and packs Release N as `N.0.0` in a temporary export. Keep the published version in the source manifest until System's inventory can read the release integer. Record breaking API changes separately in release notes.
 
 ## Putting it in a product
 
