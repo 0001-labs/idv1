@@ -4,7 +4,7 @@
 
 Ezo list: [`35nuCA`](https://ezo.gs/35nuCA) (IDv1), where this project's documentation lives.
 
-The five-shape identifier library: Account `LLNNNN`, List `NNLLLL`, Project `LLLLNN`, Item `LLNNXX` with a nonnumeric final pair, and Event as the remaining exact six ASCII base62 strings. `parseCode` owns classification and branding; generators, junctions and scan readers use it. `space.ts` counts structural capacity before filters. Public MIT source on GitHub and npm: no personal identifiers or product addresses in library code. Identifiers do not confer access. README owns the design; app wire formats remain separate.
+The five-shape identifier library: Account `LLNNNN`, List `NNLLLL`, Project `LLLLNN`, Item `LLNNXX` with a nonnumeric final pair, and Event as the remaining exact six ASCII base62 strings. `parseCode` owns classification and branding; generators, junctions and scan readers use it. `space.ts` counts structural capacity before filters. Public MIT source on GitHub and npm: no personal identifiers or product addresses in library code. Identifiers do not confer access. The [public specification](https://idv1.0001.dev/docs/spec) owns the identifier design; README covers package usage. App wire formats remain separate.
 
 This is a breaking source revision, not a published npm release. Consumers pinned to 0.3.5 or copied by Sync 1 are unchanged. Before upgrading them, replace imports from `advanced`, Product APIs and studio-specific account reservations with their intended current APIs or application-owned policies. Do not sync consumers as part of a package-only task.
 
@@ -26,7 +26,7 @@ Run `vp run release patch --dry-run` from a clean `main` to check, test, build a
 
 ## Putting it in a product
 
-Copy it with Sync 1: `"ID 1": { "ids": { "to": "shared/idv1" } }` in the product's `sync.json`, then `sync1`. The folder belongs to the copy whole; never edit it. The product keeps its own database side: drawing a candidate until it is free, the `code` field and its `by_code` index, a backfill, and its own words for the kinds (Peer calls an item a listing, Ins a clip and a list a category). Choose the shape by what the thing is, as README's Templates table says: a person is an account, something that holds things is a list, one thing kept is an item. Draw codes with `codeCandidate(kind)` or a template that keeps README's rules, and read them with `isCodeOf(kind, …)` rather than a product's own patterns.
+Copy it with Sync 1: `"ID 1": { "ids": { "to": "shared/idv1" } }` in the product's `sync.json`, then `sync1`. The folder belongs to the copy whole; never edit it. The product keeps its own database side: drawing a candidate until it is free, the `code` field and its `by_code` index, a backfill, and its own words for the kinds (Peer calls an item a listing, Ins a clip and a list a category). Choose the shape by what the thing is, as the [public specification](https://idv1.0001.dev/docs/spec) says: a person is an account, something that holds things is a list, one thing kept is an item. Draw codes with `codeCandidate(kind)` or a template that keeps the specification's rules, and read them with `isCodeOf(kind, …)` rather than a product's own patterns.
 
 ## Git commits
 
@@ -35,5 +35,3 @@ Copy it with Sync 1: `"ID 1": { "ids": { "to": "shared/idv1" } }` in the product
 ## GitHub Communication
 
 - Never write comments on GitHub. The PR description is the only allowed PR text, and it must stay minimal.
-
-README.md owns the five-shape identifier design; message-format fixtures are separate from identifier rules.
