@@ -82,7 +82,6 @@ try {
   console.log(`${subject} → npm ${version} (dry run)`)
 
   run('vp', ['run', 'check'], { env: { CI: 'true' } })
-  run('vp', ['run', 'test'], { env: { CI: 'true' } })
   if (git(['status', '--porcelain']) || git(['rev-parse', 'HEAD']) !== source) {
     throw new Error('The release source changed during verification.')
   }

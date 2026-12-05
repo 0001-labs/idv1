@@ -21,7 +21,6 @@ System node: `id1` ([map](https://system.0001.dev/system?focus=id1)). Follow the
 ## Scripts
 
 - `vp run check` — type-check
-- `vp test run` — the tests
 - `vp run release patch --dry-run` — rehearse the current npm release workflow; see the studio brief for publishing. Use `current` to retry a failed tag push and GitHub Actions to rerun a failed publish
 - `vp run release:pilot` — rehearse numbered releases from a clean `main`. It derives the next integer from npm, checks Git tags and packs Release N as `N.0.0` in a temporary export. Keep the published version in the source manifest until System's inventory can read the release integer. Record breaking API changes separately in release notes.
 
