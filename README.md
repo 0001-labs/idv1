@@ -77,4 +77,4 @@ The five masks are `LLNNNN`, `LLNNLL`, `LLLLNN`, `LLLLLL` and the remaining `XXX
 
 `overviewHtml({ directory, records, namespaceIds })` from `@0001-labs/idv1/overview` renders separate Shapes, Taxonomies and Namespaces tables. Import `@0001-labs/idv1/overview.css` for the base layout; hosts supply theme variables. Namespace labels contain no dashes. Capacities come from the package; record counts come from the supplied catalogue.
 
-Explorer shows package-derived capacity beside each shape on its start screen and each taxonomy in its own list. Cross-namespace labels separate the namespace and ID with a space.
+Explorer's cross-namespace labels separate the namespace and ID with a space.
