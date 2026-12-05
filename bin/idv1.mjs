@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import '../register.mjs'
-const { runArchitectureCommand } = await import('../src/architecture.ts')
+const { runArchitectureCommand } = await import('../src/idv1.ts')
 
 const [command, ...args] = process.argv.slice(2)
 let dir = resolve(process.cwd())

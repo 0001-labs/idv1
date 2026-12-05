@@ -1,9 +1,11 @@
-import { parseCode, type CodeKind } from './shapes'
+import { parseCode, type CodeKind } from './identifier'
 import { blockedCodeLetters, blockedProjectCode } from './words'
 import { JUNCTION_SEPARATOR } from './junction'
+import { namespaceHealth, namespaceOf, type Namespace } from './namespace'
+import { taxonomyHealth, taxonomyOf, type Taxonomy } from './taxonomy'
 
-export type Namespace = { shorthand: string; name: string }
-export type Taxonomy = { shorthand: string; name: string; shape: CodeKind; pattern: string }
+export type { Namespace } from './namespace'
+export { taxonomyOf, type Taxonomy } from './taxonomy'
 export type Part = { id: string; shape: CodeKind; name: string; path: string | null }
 export type Architecture = { namespaces: Namespace[]; taxonomies: Taxonomy[]; parts: Part[]; facts: string[] }
 export type Resolved = { id: string; shape: CodeKind | null; namespace?: Namespace; taxonomy?: Taxonomy; part?: Part; facts: string[] }
@@ -16,28 +18,10 @@ export function readArchitecture(text: string): Architecture {
   return { namespaces: list(value.namespaces), taxonomies: list(value.taxonomies), parts: list(value.parts), facts: list(value.facts) }
 }
 
-export function taxonomyOf(architecture: Architecture, id: string): Taxonomy | undefined {
-  const shape = parseCode(id)?.kind
-  return architecture.taxonomies.find(taxonomy => {
-    const at = taxonomy.pattern.replace(/\s/g, '').indexOf(taxonomy.shorthand)
-    return taxonomy.shape === shape && at >= 0 && id.slice(at, at + 2) === taxonomy.shorthand
-  })
-}
-
 export function architectureHealth(architecture: Architecture, exists: (path: string) => boolean = () => true): string[] {
   const problems: string[] = []
   const seen = (values: string[], what: string) => values.forEach((value, index) => { if (values.indexOf(value) !== index) problems.push(`${what} ${value} is declared twice`) })
-  for (const { shorthand, name } of architecture.namespaces) {
-    if (!/^[A-Z]{2}$/.test(shorthand)) problems.push(`Namespace ${shorthand} is not two capitals`)
-    if (!name) problems.push(`Namespace ${shorthand} has no name`)
-  }
-  for (const { shorthand, name, shape, pattern } of architecture.taxonomies) {
-    if (!/^[a-z]{2}$/.test(shorthand)) problems.push(`Taxonomy ${shorthand} is not two small letters`)
-    if (!name) problems.push(`Taxonomy ${shorthand} has no name`)
-    if (!SHAPES.includes(shape)) problems.push(`Taxonomy ${shorthand} has no shape`)
-    const compact = String(pattern ?? '').replace(/\s/g, '')
-    if (compact.length !== 6 || !compact.includes(shorthand)) problems.push(`Taxonomy ${shorthand} has no six-character pattern holding ${shorthand}`)
-  }
+  problems.push(...namespaceHealth(architecture.namespaces), ...taxonomyHealth(architecture.taxonomies))
   seen(architecture.namespaces.map(namespace => namespace.shorthand), 'Namespace')
   seen(architecture.taxonomies.map(taxonomy => taxonomy.shorthand), 'Taxonomy')
   seen(architecture.parts.map(part => part.id), 'Id')
@@ -62,8 +46,7 @@ export function resolveCode(architecture: Architecture, value: string): Resolved
   const ids = (qualified ? qualified[2] : value).split(JUNCTION_SEPARATOR)
   return ids.map(id => {
     const shape = parseCode(id)?.kind ?? null
-    const shorthand = qualified?.[1] ?? (shape === 'project' ? id.slice(0, 2) : undefined)
-    const namespace = architecture.namespaces.find(namespace => namespace.shorthand === shorthand) ?? (architecture.namespaces.length === 1 ? architecture.namespaces[0] : undefined)
+    const namespace = namespaceOf(architecture, id, qualified?.[1])
     const facts = architecture.facts.filter(fact => { const [subject, , object] = fact.split(' '); return subject === id || object === id })
     return { id, shape, namespace, taxonomy: shape ? taxonomyOf(architecture, id) : undefined, part: architecture.parts.find(part => part.id === id), facts }
   })

@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test'
-import { architectureHealth, readArchitecture, resolveCode, runArchitectureCommand, taxonomyOf } from '../src/index'
+import { architectureHealth, readArchitecture, resolveCode, runArchitectureCommand, taxonomyOf } from '../src/idv1'
 
 const shop = JSON.stringify({
   namespaces: [{ shorthand: 'SH', name: 'Shop' }],

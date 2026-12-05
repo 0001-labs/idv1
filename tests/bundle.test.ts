@@ -7,7 +7,7 @@ import { expect, test } from 'vite-plus/test'
 test('a page that only reads codes bundles no reserved code or address', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'idv1-bundle-'))
   const entry = join(dir, 'page.ts')
-  await writeFile(entry, `import { isCodeOf, CODE_PATTERN } from ${JSON.stringify(resolve('src/index.ts'))}\nconsole.log(isCodeOf('account', location.hash), CODE_PATTERN)\n`)
+  await writeFile(entry, `import { isCodeOf, CODE_PATTERN } from ${JSON.stringify(resolve('src/idv1.ts'))}\nconsole.log(isCodeOf('account', location.hash), CODE_PATTERN)\n`)
   const result = await build({
     configFile: false,
     logLevel: 'silent',

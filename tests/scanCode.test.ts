@@ -1,4 +1,4 @@
-import { codeKind } from '../src/shapes'
+import { codeKind } from '../src/identifier'
 import { expect, test } from 'vite-plus/test'
 import {
   StableScan, decodeScanCode, encodeScanCode, isListScanId, isSupportedScanId, isUserScanId,

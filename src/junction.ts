@@ -1,4 +1,4 @@
-import { codeKind, type CodeKind } from './shapes'
+import { codeKind, type CodeKind } from './identifier'
 
 export const JUNCTION_SEPARATOR = '-'
 

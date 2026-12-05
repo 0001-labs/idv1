@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test'
-import { nameLetters, accountCodeCandidate as userCodeCandidate } from '../src/shapes'
+import { nameLetters, accountCodeCandidate as userCodeCandidate } from '../src/identifier'
 
 test('a new account\'s code starts with the first name\'s first two letters, a capital and a small one', () => {
   expect(nameLetters('Leo')).toBe('Le')

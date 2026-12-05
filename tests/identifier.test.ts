@@ -3,7 +3,7 @@ import {
   ALPHABET, CODE_PATTERN, accountCodeCandidate, accountCodeCaseVariants, codeCandidate, codeKind,
   eventCodeCandidate, isAccountCode, isCodeOf, isEventCode, isItemCode, isListCode, isProjectCode,
   parseCode, projectCodeCandidate, secureRandom, type AccountId, type CodeKind, type EventId, type Id, type ProjectId,
-} from '../src/shapes'
+} from '../src/identifier'
 import { blockedCodeLetters, blockedProjectCode } from '../src/words'
 import { ID_SPACE } from '../src/space'
 
