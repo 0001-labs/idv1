@@ -24,13 +24,14 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "check": "vp exec tsc --noEmit",
+    "check": "vp exec tsrs --noEmit",
     "test": "vp test run",
     "release": "node scripts/release.mjs",
     "release:pilot": "node scripts/release-pilot.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.13.1",
+    "tsrs": "0.18.0-ts7.1.0-dev.20260929",
     "typescript": "^6.0.3",
     "vite": "catalog:",
     "vite-plus": "catalog:"
