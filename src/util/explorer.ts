@@ -1,3 +1,4 @@
+import { namespacedCode, splitNamespaced } from '../namespace'
 export type ExplorerRecord = { key: string; id?: string; label: string; kind?: string; href?: string; children?: ExplorerRecord[]; load?: () => Promise<ExplorerRecord[]> };
 export type ExplorerNode = { qualifiedId: string; namespace: string; shape: string; label: string; group: string; at?: number };
 export type ExplorerLink = { subject: string; relation: string; object: string };
@@ -45,15 +46,14 @@ export function createExplorer(data: ExplorerData) {
   const topLevel = (namespace: string) => [...nodes.values()].filter(node => node.namespace === namespace && node.at === undefined
     && !(parents.get(node.qualifiedId) ?? []).some(parent => nodes.get(parent)?.namespace === namespace));
   const owner = (namespace: string) => data.namespaces.find(entry => entry.pair === namespace);
-  const short = (id: string) => id.length === 2 ? id : id.slice(1, 3) + ' ' + id.slice(4);
   const byKind = (a: Node, b: Node) => (b.at ?? 0) - (a.at ?? 0) || a.group.localeCompare(b.group) || a.label.localeCompare(b.label);
 
   const tagged = (entry: Taxonomy) => [...nodes.values()].filter(node =>
-    node.shape === entry.shape && node.qualifiedId.slice(4).startsWith(entry.tag));
-  const identifierKey = (entry: Identifier) => `-${entry.namespace}-${entry.code}`;
+    node.shape === entry.shape && splitNamespaced(node.qualifiedId).code.startsWith(entry.tag));
+  const identifierKey = (entry: Identifier) => namespacedCode(entry.namespace, entry.code);
   const named = (id: string) => {
     const entry = identifiers.find(entry => identifierKey(entry) === id);
-    const target = entry && 'on' in entry && entry.on ? `-${entry.namespace}-${entry.on}` : id;
+    const target = entry && 'on' in entry && entry.on ? namespacedCode(entry.namespace, entry.on) : id;
     return [...nodes.values()].filter(node => node.qualifiedId === target);
   };
   const lists: Record<string, string> = { namespaces: 'Namespaces', taxonomies: 'Taxonomies', identifiers: 'Identifiers' };
@@ -61,8 +61,8 @@ export function createExplorer(data: ExplorerData) {
   const plural = (word: string) => word === word.toUpperCase() ? word : word.replace(/([^aeiou])y$/i, '$1ie').replace(/(s|x|ch|sh)$/i, '$1e') + 's';
   const ofShape = (name: string) => [...nodes.values()].filter(node => node.shape === name);
   const scope = (path: string[]) => { const at = path.at(-1); return !at || lists[at] ? data.namespace : at.length === 2 ? at : at.includes(':') ? '' : nodes.get(at)?.namespace ?? ''; };
-  const idIn = (id: string, namespace: string) => id.length > 2 && id.slice(1, 3) === namespace ? id.slice(4) : short(id);
-  const kindOf = (node: Node) => taxonomy.find(entry => entry.shape === node.shape && node.qualifiedId.slice(4).startsWith(entry.tag))?.name ?? shapeName(node.shape);
+  const idIn = (id: string, namespace: string) => { const parts = splitNamespaced(id); return parts.namespace === namespace ? parts.code : id; };
+  const kindOf = (node: Node) => taxonomy.find(entry => entry.shape === node.shape && splitNamespaced(node.qualifiedId).code.startsWith(entry.tag))?.name ?? shapeName(node.shape);
   const rowsOf = (path: string[], list: Node[]): Entry[] => list.sort(byKind).map(node => ({
     path: [...path, node.qualifiedId], id: idIn(node.qualifiedId, scope(path)), label: node.label, kind: kindOf(node), count: children.get(node.qualifiedId)?.length ?? 0,
   }));

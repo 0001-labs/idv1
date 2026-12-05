@@ -1,5 +1,5 @@
 import { JUNCTION_SEPARATOR, parseCode, type CodeShape } from './identifier'
-import { namespaceHealth, namespaceOf, type Namespace } from './namespace'
+import { namespacedCode, namespaceHealth, namespaceOf, splitNamespaced, type Namespace } from './namespace'
 import { taxonomyHealth, taxonomyOf, type Taxonomy } from './taxonomy'
 
 export type ShapeNames = Partial<Record<CodeShape, string>>
@@ -54,31 +54,31 @@ export function recordHealth(directory: Directory, records: CodeRecord[], releas
   const owners = new Map<string, string>()
   const before = new Map(released.map(record => [record.key, record]))
   for (const { key, code, namespace, pattern } of records) {
-    const qualified = `-${namespace ?? ''}-${code}`
+    const qualified = namespacedCode(namespace, code)
     if (!parseCode(code)) problems.push(`${key}: ${code} is not a code`)
     else if (pattern && taxonomyOf(directory, code)?.pattern.replace(/\s/g, '') !== pattern.replace(/\s/g, '')) problems.push(`${key}: ${code} does not fit ${pattern}`)
     if (namespace && !directory.namespaces.some(entry => entry.shorthand === namespace)) problems.push(`${key}: namespace ${namespace} is not in .id`)
     if (owners.has(qualified)) problems.push(`${key}: ${qualified} already belongs to ${owners.get(qualified)}`)
     owners.set(qualified, key)
     const old = before.get(key)
-    if (old && (old.code !== code || (old.namespace ?? '') !== (namespace ?? ''))) problems.push(`${key}: released as -${old.namespace ?? ''}-${old.code}, now ${qualified}; a code never changes`)
+    if (old && (old.code !== code || (old.namespace ?? '') !== (namespace ?? ''))) problems.push(`${key}: released as ${namespacedCode(old.namespace, old.code)}, now ${qualified}; a code never changes`)
   }
   return problems
 }
 
-const QUOTED_CODE = /(['"`])-([A-Z]{2})-([A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6})*)\1/g
+const QUOTED_CODE = /(['"`])([A-Z]{2}) ([A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6})*)\1/g
 
 export function hardcodedCodes(files: Record<string, string>): { path: string; line: number; code: string }[] {
   return Object.entries(files).flatMap(([path, text]) => [...text.matchAll(QUOTED_CODE)]
     .filter(match => match[3].split(JUNCTION_SEPARATOR).every(part => parseCode(part)))
-    .map(match => ({ path, line: text.slice(0, match.index).split('\n').length, code: `-${match[2]}-${match[3]}` })))
+    .map(match => ({ path, line: text.slice(0, match.index).split('\n').length, code: namespacedCode(match[2], match[3]) })))
 }
 
 export function resolveCode(directory: Directory, value: string): Resolved[] {
-  const qualified = /^-([A-Z]{2})-(.+)$/.exec(value)
-  return (qualified ? qualified[2] : value).split(JUNCTION_SEPARATOR).map(id => {
+  const { namespace, code } = splitNamespaced(value)
+  return code.split(JUNCTION_SEPARATOR).map(id => {
     const shape = parseCode(id)?.shape ?? null
-    return { id, shape, namespace: namespaceOf(directory, id, qualified?.[1]), taxonomy: shape ? taxonomyOf(directory, id) : undefined }
+    return { id, shape, namespace: namespaceOf(directory, id, namespace), taxonomy: shape ? taxonomyOf(directory, id) : undefined }
   })
 }
 

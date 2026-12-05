@@ -48,7 +48,7 @@ NNsvLL Service
 npx idv1 directory        # the vocabulary, and whether it is healthy
 npx idv1 health           # exits 1 with each problem
 npx idv1 resolve co12Ca   # the shape, taxonomy and namespace a code reads as
-npx idv1 hardcoded src    # exits 1 with each quoted -NS-code written into source
+npx idv1 hardcoded src    # exits 1 with each quoted "NS code" written into source
 ```
 
 The same operations are exported: `readDirectory`, `writeDirectory`, `directoryHealth`, `resolveCode`, `taxonomyOf`, `describeDirectory`, `runDirectoryCommand` and `hardcodedCodes`. `recordHealth(directory, records, released)` checks an app's coded records against its `.id`: each code parses, fits its taxonomy pattern, sits in a declared namespace and is unique, and a record's code matches the one it was released with. Run both before every release, so codes are read from records and never typed into code. To give database rows codes, store each in a column beside the row's own key: `mintCode(pattern, { taken })` draws an unused code for a shape or taxonomy pattern (`XXerXX`, `doNNXX`; `at` fixes characters such as an operation pair), and `backfillCodes(rows, pattern, { taken })` codes the rows kept before the column existed.
@@ -77,4 +77,4 @@ The five masks are `LLNNNN`, `LLNNLL`, `LLLLNN`, `LLLLLL` and the remaining `XXX
 
 `overviewHtml({ directory, records, namespaceIds })` from `@0001-labs/idv1/overview` renders separate Shapes, Taxonomies and Namespaces tables. Import `@0001-labs/idv1/overview.css` for the base layout; hosts supply theme variables. Namespace labels contain no dashes. Capacities come from the package; record counts come from the supplied catalogue.
 
-Explorer's cross-namespace labels separate the namespace and ID with a space.
+A namespaced code is written `SY coAbCd`: namespace, one space, code, never dashes. `namespacedCode` writes it, `splitNamespaced` reads it, and `dashedNamespaces(files)` finds the old dashed form so a check can refuse it. Explorer node IDs, `resolveCode`, `recordHealth` and `hardcodedCodes` all use this form.

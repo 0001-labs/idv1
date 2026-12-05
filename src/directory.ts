@@ -1,5 +1,5 @@
 export * from './identifier'
-export type { Namespace } from './namespace'
+export { dashedNamespaces, namespacedCode, splitNamespaced, type Namespace } from './namespace'
 export { taxonomyOf, type Taxonomy } from './taxonomy'
 export * from './util/capacity'
 export * from './util/blockedWords'
