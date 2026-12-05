@@ -5,7 +5,7 @@ import {
   parseCode, projectCodeCandidate, secureRandom, type AccountId, type CodeKind, type EventId, type Id, type ProjectId,
 } from '../src/identifier'
 import { blockedCodeLetters, blockedProjectCode } from '../src/words'
-import { ID_CAPACITY } from '../src/capacity'
+import { ID_CAPACITY } from '../src/util/capacity'
 
 const kinds = ['account', 'list', 'project', 'item', 'event'] as const
 const fixtures = {
