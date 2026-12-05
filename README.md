@@ -32,6 +32,8 @@ npx idv1 resolve co14Ch      # one id, a -SH- qualified id or a junction, with i
 
 It runs on Node 22.18 or later. The same functions are exported for apps: `readArchitecture`, `architectureHealth`, `resolveCode`, `taxonomyOf`, `describeArchitecture`, `describeStatus` and `runArchitectureCommand`.
 
+The package ships TypeScript source. Bundlers and `tsx` read it as is; for a plain Node script, import `@0001-labs/idv1/register` first, then load the code that imports the package with `await import()`.
+
 ## Upgrading from 0.3.x to Release 1
 
 Release 1 uses five shapes. Here `L` is an ASCII letter and `N` is a digit.

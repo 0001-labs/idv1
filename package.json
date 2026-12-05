@@ -13,12 +13,14 @@
   "files": [
     "bin/",
     "src/",
+    "register.mjs",
     "README.md",
     "LICENSE"
   ],
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./register": "./register.mjs"
   },
   "engines": {
     "node": ">=22.18"
