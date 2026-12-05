@@ -105,3 +105,20 @@ export function accountCodeCaseVariants(code: string): string[] {
   const [first, second] = [code[0], code[1]].map(letter => [...new Set([letter.toUpperCase(), letter.toLowerCase()])])
   return first.flatMap(a => second.map(b => a + b + code.slice(2)))
 }
+
+export const JUNCTION_SEPARATOR = '-'
+
+export function junction(...codes: string[]): string {
+  if (codes.length < 2) throw new Error('A junction joins two codes or more.')
+  for (const code of codes) if (!codeKind(code)) throw new Error(`${code} is no IDv1 code.`)
+  return codes.join(JUNCTION_SEPARATOR)
+}
+
+export function junctionParts(value: string): { code: string; kind: CodeKind }[] | null {
+  const codes = value.split(JUNCTION_SEPARATOR)
+  if (codes.length < 2) return null
+  const parts = codes.map(code => ({ code, kind: codeKind(code) }))
+  return parts.every((part): part is { code: string; kind: CodeKind } => part.kind !== null) ? parts : null
+}
+
+export const isJunction = (value: string): boolean => junctionParts(value) !== null
