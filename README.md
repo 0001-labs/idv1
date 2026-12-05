@@ -34,6 +34,12 @@ It runs on Node 22.18 or later. The same functions are exported for apps: `readD
 
 The package ships TypeScript source. Bundlers and `tsx` read it as is; for a plain Node script, import `@0001-labs/idv1/register` first, then load the code that imports the package with `await import()`.
 
+## Explorer utility
+
+Import `createExplorer` and `mountExplorer` from `@0001-labs/idv1/explorer`, and `@0001-labs/idv1/explorer.css` for the browser view. Supply `ExplorerData`: namespace names, shapes, taxonomies, identifiers, nodes and their links. The utility owns drill-down, counts, identifier resolution, taxonomy highlighting, keyboard navigation and URL history. It contains no application records or network requests.
+
+`createExplorer(data)` returns `entries(path)`, `title(path)` and `stepName(path, depth)` for any renderer. `mountExplorer(element, data)` renders that model and returns a cleanup function. Theme it with the `--idv1-explorer-*` CSS variables; its host owns loading and authorization.
+
 ## Upgrading from 0.3.x to Release 1
 
 Release 1 uses five shapes. Here `L` is an ASCII letter and `N` is a digit.

@@ -20,7 +20,9 @@
   "type": "module",
   "exports": {
     ".": "./src/directory.ts",
-    "./register": "./register.mjs"
+    "./register": "./register.mjs",
+    "./explorer": "./src/util/explorer.ts",
+    "./explorer.css": "./src/util/explorer.css"
   },
   "engines": {
     "node": ">=22.18"
