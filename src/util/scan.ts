@@ -1,11 +1,11 @@
-import { ALPHABET, isAccountCode, isListCode, parseCode, type Id } from './identifier'
+import { ALPHABET, isAccountCode, isListCode, parseCode, type Id } from '../identifier'
 
 const alphabet = ALPHABET
-export const scanCodeColumns = 16
-export const scanCodeRows = 4
+export const scanColumns = 16
+export const scanRows = 4
 export const CODE_END_RADIUS = 0.1
 
-function scanCodeChecksum(bytes: readonly number[]): number {
+function scanChecksum(bytes: readonly number[]): number {
   let crc = 0xffff
   for (const byte of bytes) {
     crc ^= byte << 8
@@ -14,28 +14,28 @@ function scanCodeChecksum(bytes: readonly number[]): number {
   return crc
 }
 
-export function encodeScanCode(id: string): boolean[] | null {
+export function encodeScan(id: string): boolean[] | null {
   if (!parseCode(id)) return null
   let value = 0
   for (const character of id) value = value * 62 + alphabet.indexOf(character)
   const bytes = [3]
   for (let shift = 32; shift >= 0; shift -= 8) bytes.push(Math.floor(value / 2 ** shift) & 255)
-  const crc = scanCodeChecksum(bytes)
+  const crc = scanChecksum(bytes)
   bytes.push(crc >> 8, crc & 255)
   return bytes.flatMap(byte => Array.from({ length: 8 }, (_, bit) => !!(byte & (1 << (7 - bit)))))
 }
 
-export function scanCodePath(bits: readonly boolean[], { ink = (bit: boolean) => !bit, cell = 1, x = 0, y = 0, radius = 0 }: { ink?: (bit: boolean) => boolean; cell?: number; x?: number; y?: number; radius?: number } = {}): string {
+export function scanPath(bits: readonly boolean[], { ink = (bit: boolean) => !bit, cell = 1, x = 0, y = 0, radius = 0 }: { ink?: (bit: boolean) => boolean; cell?: number; x?: number; y?: number; radius?: number } = {}): string {
   const round = (value: number) => Math.round(value * 1e4) / 1e4
   const inked = (row: number, column: number) =>
-    row >= 0 && row < scanCodeRows && column >= 0 && column < scanCodeColumns && ink(bits[row * scanCodeColumns + column])
+    row >= 0 && row < scanRows && column >= 0 && column < scanColumns && ink(bits[row * scanColumns + column])
   const r = Math.min(Math.max(radius, 0), 0.5) * cell
   let d = ''
-  for (let row = 0; row < scanCodeRows; row++) {
-    for (let column = 0; column < scanCodeColumns;) {
+  for (let row = 0; row < scanRows; row++) {
+    for (let column = 0; column < scanColumns;) {
       if (!inked(row, column)) { column++; continue }
       const start = column
-      while (column < scanCodeColumns && inked(row, column)) column++
+      while (column < scanColumns && inked(row, column)) column++
       const left = x + start * cell, right = x + column * cell, top = y + row * cell, bottom = top + cell
       if (!r) {
         d += `M${round(left)} ${round(top)}h${round(right - left)}v${round(cell)}h${round(left - right)}z`
@@ -54,8 +54,8 @@ export function scanCodePath(bits: readonly boolean[], { ink = (bit: boolean) =>
     }
   }
   if (!r) return d
-  for (let row = 0; row < scanCodeRows; row++) {
-    for (let column = 0; column < scanCodeColumns; column++) {
+  for (let row = 0; row < scanRows; row++) {
+    for (let column = 0; column < scanColumns; column++) {
       if (inked(row, column)) continue
       const left = x + column * cell, top = y + row * cell
       for (const [dy, dx] of [[-1, -1], [-1, 1], [1, 1], [1, -1]] as const) {
@@ -73,7 +73,7 @@ export function scanCodePath(bits: readonly boolean[], { ink = (bit: boolean) =>
 
 const idSpace = 62 ** 6
 
-export function decodeScanCode(bits: readonly boolean[]): Id | null {
+export function decodeScan(bits: readonly boolean[]): Id | null {
   if (bits.length !== 64) return null
   const bytes: number[] = []
   for (let offset = 0; offset < 64; offset += 8) {
@@ -81,7 +81,7 @@ export function decodeScanCode(bits: readonly boolean[]): Id | null {
     for (let bit = 0; bit < 8; bit++) byte = (byte << 1) | (bits[offset + bit] ? 1 : 0)
     bytes.push(byte)
   }
-  if (bytes[0] !== 3 || scanCodeChecksum(bytes.slice(0, 6)) !== ((bytes[6] << 8) | bytes[7])) return null
+  if (bytes[0] !== 3 || scanChecksum(bytes.slice(0, 6)) !== ((bytes[6] << 8) | bytes[7])) return null
   let value = 0
   for (const byte of bytes.slice(1, 6)) value = value * 256 + byte
   if (value >= idSpace) return null
@@ -107,7 +107,7 @@ const insetRect = (rect: ScanRect, dx: number, dy: number): ScanRect => ({
 const offsetRect = (rect: ScanRect, dx: number, dy: number): ScanRect => ({ ...rect, x: rect.x + dx, y: rect.y + dy })
 const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value))
 
-export function sampleScanCode(width: number, height: number, luminance: Luminance, rect?: ScanRect): Id | null {
+export function sampleScan(width: number, height: number, luminance: Luminance, rect?: ScanRect): Id | null {
   if (width < 80 || height < 20) return null
   const guideWidth = rect?.width ?? width * 0.8
   const guideHeight = rect?.height ?? guideWidth / 4
@@ -116,10 +116,10 @@ export function sampleScanCode(width: number, height: number, luminance: Luminan
   const top = rect?.y ?? (height - guideHeight) / 2
   const radius = guideWidth / 16 < 6 ? 0 : 1
   const levels: number[] = []
-  for (let y = 0; y < scanCodeRows; y++) {
-    for (let x = 0; x < scanCodeColumns; x++) {
-      const px = Math.trunc(left + (x + 0.5) * guideWidth / scanCodeColumns)
-      const py = Math.trunc(top + (y + 0.5) * guideHeight / scanCodeRows)
+  for (let y = 0; y < scanRows; y++) {
+    for (let x = 0; x < scanColumns; x++) {
+      const px = Math.trunc(left + (x + 0.5) * guideWidth / scanColumns)
+      const py = Math.trunc(top + (y + 0.5) * guideHeight / scanRows)
       let level = 0
       for (let dy = -radius; dy <= radius; dy++) {
         for (let dx = -radius; dx <= radius; dx++) level += luminance(clamp(px + dx, 0, width - 1), clamp(py + dy, 0, height - 1))
@@ -130,7 +130,7 @@ export function sampleScanCode(width: number, height: number, luminance: Luminan
   const low = Math.min(...levels), high = Math.max(...levels)
   if (high - low <= 8) return null
   const mid = (low + high) / 2
-  return decodeScanCode(levels.map(level => level < mid)) ?? decodeScanCode(levels.map(level => level > mid))
+  return decodeScan(levels.map(level => level < mid)) ?? decodeScan(levels.map(level => level > mid))
 }
 
 function partedLevels(levels: readonly number[]): number | null {
@@ -151,17 +151,17 @@ function partedLevels(levels: readonly number[]): number | null {
 
 function levelledColumns(levels: readonly number[], lightest: boolean): number[] {
   const ground: number[] = []
-  for (let column = 0; column < scanCodeColumns; column++) {
+  for (let column = 0; column < scanColumns; column++) {
     let found = lightest ? -Infinity : Infinity
-    for (let near = Math.max(0, column - 1); near <= Math.min(scanCodeColumns - 1, column + 1); near++) {
-      for (let row = 0; row < scanCodeRows; row++) {
-        const level = levels[row * scanCodeColumns + near]
+    for (let near = Math.max(0, column - 1); near <= Math.min(scanColumns - 1, column + 1); near++) {
+      for (let row = 0; row < scanRows; row++) {
+        const level = levels[row * scanColumns + near]
         found = lightest ? Math.max(found, level) : Math.min(found, level)
       }
     }
     ground.push(found)
   }
-  return levels.map((level, index) => level - ground[index % scanCodeColumns])
+  return levels.map((level, index) => level - ground[index % scanColumns])
 }
 
 const WRITTEN_SHARES = [0.8, 0.2, 0.95, 0.05] as const
@@ -170,20 +170,20 @@ export type ScanCorners = readonly [x0: number, y0: number, x1: number, y1: numb
 
 const rectCorners = (rect: ScanRect): ScanCorners => [rect.x, rect.y, rect.x + rect.width, rect.y, rect.x + rect.width, rect.y + rect.height, rect.x, rect.y + rect.height]
 
-export function sampleWrittenScanCode(width: number, height: number, luminance: Luminance, place: ScanRect | ScanCorners): Id | null {
+export function sampleWrittenScan(width: number, height: number, luminance: Luminance, place: ScanRect | ScanCorners): Id | null {
   const [x0, y0, x1, y1, x2, y2, x3, y3] = 'width' in place ? rectCorners(place) : place
-  const cell = Math.min(Math.hypot(x1 - x0, y1 - y0), Math.hypot(x2 - x3, y2 - y3)) / scanCodeColumns
+  const cell = Math.min(Math.hypot(x1 - x0, y1 - y0), Math.hypot(x2 - x3, y2 - y3)) / scanColumns
   if (cell < 5) return null
   const sampled = (inner: number): number[][] => {
     const across = Math.max(2, Math.min(7, Math.floor(cell * inner)))
     const cells: number[][] = []
-    for (let row = 0; row < scanCodeRows; row++) {
-      for (let column = 0; column < scanCodeColumns; column++) {
+    for (let row = 0; row < scanRows; row++) {
+      for (let column = 0; column < scanColumns; column++) {
         const values: number[] = []
         for (let j = 0; j < across; j++) {
-          const v = (row + (1 - inner) / 2 + (inner * (j + 0.5)) / across) / scanCodeRows
+          const v = (row + (1 - inner) / 2 + (inner * (j + 0.5)) / across) / scanRows
           for (let i = 0; i < across; i++) {
-            const u = (column + (1 - inner) / 2 + (inner * (i + 0.5)) / across) / scanCodeColumns
+            const u = (column + (1 - inner) / 2 + (inner * (i + 0.5)) / across) / scanColumns
             const px = Math.round((1 - v) * ((1 - u) * x0 + u * x1) + v * ((1 - u) * x3 + u * x2))
             const py = Math.round((1 - v) * ((1 - u) * y0 + u * y1) + v * ((1 - u) * y3 + u * y2))
             values.push(luminance(clamp(px, 0, width - 1), clamp(py, 0, height - 1)))
@@ -196,7 +196,7 @@ export function sampleWrittenScanCode(width: number, height: number, luminance: 
     return cells
   }
   const taken = (dark: readonly boolean[]): Id | null => {
-    const id = decodeScanCode(dark as boolean[]) ?? decodeScanCode(dark.map(bit => !bit))
+    const id = decodeScan(dark as boolean[]) ?? decodeScan(dark.map(bit => !bit))
     return id
   }
   const middles = sampled(0.6)
@@ -209,31 +209,31 @@ export function sampleWrittenScanCode(width: number, height: number, luminance: 
       if (id) return id
     }
   }
-  return sampleCutScanCode((u, v) => {
+  return sampleCutScan((u, v) => {
     const px = Math.round((1 - v) * ((1 - u) * x0 + u * x1) + v * ((1 - u) * x3 + u * x2))
     const py = Math.round((1 - v) * ((1 - u) * y0 + u * y1) + v * ((1 - u) * y3 + u * y2))
     return luminance(clamp(px, 0, width - 1), clamp(py, 0, height - 1))
   }, cell, taken)
 }
 
-function sampleCutScanCode(at: (u: number, v: number) => number, cell: number, taken: (dark: readonly boolean[]) => Id | null): Id | null {
+function sampleCutScan(at: (u: number, v: number) => number, cell: number, taken: (dark: readonly boolean[]) => Id | null): Id | null {
   const n = Math.max(4, Math.min(8, Math.round(cell * 0.8)))
-  const count = scanCodeColumns * scanCodeRows, each = n * n
+  const count = scanColumns * scanRows, each = n * n
   const light = new Float32Array(count * each)
-  for (let row = 0; row < scanCodeRows; row++) {
-    for (let column = 0; column < scanCodeColumns; column++) {
-      const base = (row * scanCodeColumns + column) * each
+  for (let row = 0; row < scanRows; row++) {
+    for (let column = 0; column < scanColumns; column++) {
+      const base = (row * scanColumns + column) * each
       for (let j = 0; j < n; j++) {
-        for (let i = 0; i < n; i++) light[base + j * n + i] = at((column + 0.05 + (0.9 * (i + 0.5)) / n) / scanCodeColumns, (row + 0.05 + (0.9 * (j + 0.5)) / n) / scanCodeRows)
+        for (let i = 0; i < n; i++) light[base + j * n + i] = at((column + 0.05 + (0.9 * (i + 0.5)) / n) / scanColumns, (row + 0.05 + (0.9 * (j + 0.5)) / n) / scanRows)
       }
     }
   }
   const share = new Float32Array(count)
-  for (let column = 0; column < scanCodeColumns; column++) {
+  for (let column = 0; column < scanColumns; column++) {
     const near: number[] = []
-    for (let other = Math.max(0, column - 1); other <= Math.min(scanCodeColumns - 1, column + 1); other++) {
-      for (let row = 0; row < scanCodeRows; row++) {
-        const base = (row * scanCodeColumns + other) * each
+    for (let other = Math.max(0, column - 1); other <= Math.min(scanColumns - 1, column + 1); other++) {
+      for (let row = 0; row < scanRows; row++) {
+        const base = (row * scanColumns + other) * each
         for (let index = 0; index < each; index++) near.push(light[base + index])
       }
     }
@@ -241,8 +241,8 @@ function sampleCutScanCode(at: (u: number, v: number) => number, cell: number, t
     const low = near[Math.floor(near.length * 0.1)], high = near[Math.floor(near.length * 0.9)]
     if (high - low <= 16) return null
     const cut = (low + high) / 2
-    for (let row = 0; row < scanCodeRows; row++) {
-      const index = row * scanCodeColumns + column
+    for (let row = 0; row < scanRows; row++) {
+      const index = row * scanColumns + column
       let dark = 0
       for (let k = 0; k < each; k++) if (light[index * each + k] < cut) dark++
       share[index] = dark / each
@@ -279,7 +279,7 @@ function lineThrough(points: readonly (readonly [number, number])[]): { a: numbe
   return { a: middle(points.map(([t, value]) => value - b * t)), b }
 }
 
-export function locateWrittenScanCode(width: number, height: number, luminance: Luminance, chroma: Chroma): ScanFound | null {
+export function locateWrittenScan(width: number, height: number, luminance: Luminance, chroma: Chroma): ScanFound | null {
   const step = 2, columns = Math.floor(width / step), rows = Math.floor(height / step)
   if (columns < 40 || rows < 10) return null
   const size = columns * rows
@@ -354,7 +354,7 @@ export function locateWrittenScanCode(width: number, height: number, luminance: 
       const middleY = (corners[0][1] + corners[1][1] + corners[2][1] + corners[3][1]) / 4
       for (const scale of [1, 0.97, 1.03]) {
         const place = corners.flatMap(([x, y]) => [middleX + (x - middleX) * scale, middleY + (y - middleY) * scale]) as unknown as ScanCorners
-        const id = sampleWrittenScanCode(width, height, luminance, place)
+        const id = sampleWrittenScan(width, height, luminance, place)
         if (id) return { id, rect: { x: left * step, y: top * step, width: w * step, height: h * step } }
       }
     }
@@ -362,7 +362,7 @@ export function locateWrittenScanCode(width: number, height: number, luminance: 
   return null
 }
 
-export function scanCodeRegions(width: number, height: number, foreground: Chroma): ScanRect[] {
+export function scanRegions(width: number, height: number, foreground: Chroma): ScanRect[] {
   const step = 2, columns = Math.floor(width / step), rows = Math.floor(height / step)
   if (columns <= 0 || rows <= 0) return []
   const mask = new Uint8Array(columns * rows)
@@ -464,14 +464,14 @@ export function locateScanFrame(width: number, height: number, luminance: Lumina
       for (const dy of [0, -1, 1]) {
         for (const dx of [0, -1, 1]) {
           const at = offsetRect(rect, dx, dy)
-          const id = sampleScanCode(width, height, luminance, at)
+          const id = sampleScan(width, height, luminance, at)
           if (id) return { id, rect: at }
         }
       }
     }
     return null
   }
-  const colored = scanCodeRegions(width, height, (x, y) => luminance(x, y) > 70 && chroma(x, y))
+  const colored = scanRegions(width, height, (x, y) => luminance(x, y) > 70 && chroma(x, y))
   for (const bounds of colored) {
     const id = read(bounds)
     if (id) return id
@@ -486,7 +486,7 @@ export function locateScanFrame(width: number, height: number, luminance: Lumina
   }
   for (const threshold of [(darkest + lightest) / 2, 60, 130, 200]) {
     for (const light of [true, false]) {
-      const candidates = scanCodeRegions(width, height, (x, y) => (light ? luminance(x, y) > threshold : luminance(x, y) < threshold))
+      const candidates = scanRegions(width, height, (x, y) => (light ? luminance(x, y) > threshold : luminance(x, y) < threshold))
       for (const bounds of candidates) {
         const id = read(bounds)
         if (id) return id
@@ -496,13 +496,13 @@ export function locateScanFrame(width: number, height: number, luminance: Lumina
   const w = width * 0.8
   const guide = read({ x: (width - w) / 2, y: (height - w / 4) / 2, width: w, height: w / 4 })
   if (guide) return guide
-  const field = locateWrittenScanCode(width, height, luminance, chroma)
+  const field = locateWrittenScan(width, height, luminance, chroma)
   if (field) return field
   for (const bounds of tried) {
     if (bounds.width < 80) continue
     for (const fraction of [0, 0.03]) {
       const rect = insetRect(bounds, bounds.width * fraction, bounds.height * fraction)
-      const id = sampleWrittenScanCode(width, height, luminance, rect)
+      const id = sampleWrittenScan(width, height, luminance, rect)
       if (id) return { id, rect }
     }
   }

@@ -1,26 +1,26 @@
 import { codeKind } from '../src/identifier'
 import { expect, test } from 'vite-plus/test'
 import {
-  StableScan, decodeScanCode, encodeScanCode, isListScanId, isSupportedScanId, isUserScanId,
-  readRgbaScanFrame, readScanFrame, sampleScanCode, sampleWrittenScanCode, scanCodeRegions,
-} from '../src/scanCode'
+  StableScan, decodeScan, encodeScan, isListScanId, isSupportedScanId, isUserScanId,
+  readRgbaScanFrame, readScanFrame, sampleScan, sampleWrittenScan, scanRegions,
+} from '../src/util/scan'
 
 const playground = '0000001100000001010100000000100100111100101000010110010000111000'
-const bitsFor = (id: string) => encodeScanCode(id)!
+const bitsFor = (id: string) => encodeScan(id)!
 
 test('web code matches the native scanner format exactly', () => {
-  expect(encodeScanCode('69XQIL')?.map(Number).join('')).toBe(playground)
-  expect(encodeScanCode('Jo4712')).toHaveLength(64)
-  expect(encodeScanCode('Jo4712')).not.toEqual(encodeScanCode('jo4712'))
-  expect(encodeScanCode('invalid')).toBeNull()
-  expect(encodeScanCode('Al4821\n')).toBeNull()
+  expect(encodeScan('69XQIL')?.map(Number).join('')).toBe(playground)
+  expect(encodeScan('Jo4712')).toHaveLength(64)
+  expect(encodeScan('Jo4712')).not.toEqual(encodeScan('jo4712'))
+  expect(encodeScan('invalid')).toBeNull()
+  expect(encodeScan('Al4821\n')).toBeNull()
 })
 
 test('decoder round-trips every ID and matches the playground vector', () => {
-  expect(decodeScanCode([...playground].map(c => c === '1'))).toBe('69XQIL')
-  for (const id of ['000000', 'zzzzzz', '53sdLT', 'Jo4712', 'Ab12Xy']) expect(decodeScanCode(bitsFor(id))).toBe(id)
-  expect(encodeScanCode('é9XQIL')).toBeNull()
-  expect(decodeScanCode([])).toBeNull()
+  expect(decodeScan([...playground].map(c => c === '1'))).toBe('69XQIL')
+  for (const id of ['000000', 'zzzzzz', '53sdLT', 'Jo4712', 'Ab12Xy']) expect(decodeScan(bitsFor(id))).toBe(id)
+  expect(encodeScan('é9XQIL')).toBeNull()
+  expect(decodeScan([])).toBeNull()
 })
 
 test('rejects every single-bit change without repair', () => {
@@ -28,9 +28,9 @@ test('rejects every single-bit change without repair', () => {
   for (let index = 0; index < bits.length; index++) {
     const damaged = [...bits]
     damaged[index] = !damaged[index]
-    expect(decodeScanCode(damaged)).toBeNull()
+    expect(decodeScan(damaged)).toBeNull()
   }
-  expect(decodeScanCode([...bits].reverse())).toBeNull()
+  expect(decodeScan([...bits].reverse())).toBeNull()
 })
 
 test('accepts all five shapes and keeps profile classification Account-only', () => {
@@ -46,19 +46,19 @@ test('accepts all five shapes and keeps profile classification Account-only', ()
   expect(isListScanId('AbCd12')).toBe(false)
   expect(isUserScanId('Ab12Cd')).toBe(false)
   expect(isUserScanId('AbC123')).toBe(false)
-  expect(decodeScanCode(encodeScanCode('AbCd12')!)).toBe('AbCd12')
+  expect(decodeScan(encodeScan('AbCd12')!)).toBe('AbCd12')
 })
 
 test('samples the same rectangle as the camera guide with 576 reads', () => {
   const bits = bitsFor('69XQIL')
   let reads = 0
-  const id = sampleScanCode(320, 480, (x, y) => {
+  const id = sampleScan(320, 480, (x, y) => {
     reads++
     return bits[Math.floor((y - 208) / 16) * 16 + Math.floor((x - 32) / 16)] ? 30 : 255
   })
   expect(id).toBe('69XQIL')
   expect(reads).toBe(576)
-  expect(sampleScanCode(320, 480, () => 100)).toBeNull()
+  expect(sampleScan(320, 480, () => 100)).toBeNull()
 })
 
 test('edge-to-edge code on a matching dark background decodes through chroma', () => {
@@ -112,7 +112,7 @@ test('small playground codes decode at camera resolution', () => {
     const decoded = readScanFrame(320, 480, (x, y) => (inside(x, y) ? (cell(x, y) ? 25 : 210) : 25), (x, y) => inside(x, y) && !cell(x, y))
     expect(decoded, `width ${width}`).toBe('Jo4712')
   }
-  expect(scanCodeRegions(320, 480, () => false)).toEqual([])
+  expect(scanRegions(320, 480, () => false)).toEqual([])
 })
 
 test('RGBA frames locate an apple-green backing and read its cells', () => {
@@ -154,12 +154,12 @@ test('a code under words is read past them: a header cell in two tones with its 
   }
   const upright = frame(0, [244, 208, 172, 30])
   const rect = { x: 160, y: 200, width: 320, height: 80 }
-  expect(sampleScanCode(640, 480, upright, rect)).toBeNull()
-  expect(sampleWrittenScanCode(640, 480, upright, rect)).toBe(id)
-  expect(sampleWrittenScanCode(640, 480, upright, [160, 200, 480, 200, 480, 280, 160, 280])).toBe(id)
+  expect(sampleScan(640, 480, upright, rect)).toBeNull()
+  expect(sampleWrittenScan(640, 480, upright, rect)).toBe(id)
+  expect(sampleWrittenScan(640, 480, upright, [160, 200, 480, 200, 480, 280, 160, 280])).toBe(id)
   const item = bitsFor('Ab12Cd')
-  expect(sampleWrittenScanCode(640, 480, (x, y) => (x < 160 || x >= 480 || y < 200 || y >= 280 ? 244 : item[Math.floor((y - 200) / 20) * 16 + Math.floor((x - 160) / 20)] ? 208 : 172), rect)).toBe('Ab12Cd')
-  expect(sampleWrittenScanCode(640, 480, upright, { x: 160, y: 200, width: 64, height: 16 })).toBeNull()
+  expect(sampleWrittenScan(640, 480, (x, y) => (x < 160 || x >= 480 || y < 200 || y >= 280 ? 244 : item[Math.floor((y - 200) / 20) * 16 + Math.floor((x - 160) / 20)] ? 208 : 172), rect)).toBe('Ab12Cd')
+  expect(sampleWrittenScan(640, 480, upright, { x: 160, y: 200, width: 64, height: 16 })).toBeNull()
 })
 
 test('a code is found beside something taller on its rows, and at the end of a line of words', () => {
@@ -174,7 +174,7 @@ test('a code is found beside something taller on its rows, and at the end of a l
     return code(x, y, 420, 200, 10) ? 30 : 245
   }
   expect(readScanFrame(640, 480, cover, () => false)).toBe(id)
-  expect(scanCodeRegions(640, 480, (x, y) => cover(x, y) < 130)).toContainEqual({ x: 420, y: 200, width: 160, height: 40 })
+  expect(scanRegions(640, 480, (x, y) => cover(x, y) < 130)).toContainEqual({ x: 420, y: 200, width: 160, height: 40 })
   const foot = (x: number, y: number) => {
     if (x >= 300 && x < 340 && y >= 300 && y < 324 && Math.floor((x - 300) / 6) % 2 === 0) return 30
     return code(x, y, 348, 300, 6) ? 30 : 245
@@ -196,11 +196,11 @@ test('only accepts three consecutive matching frames', () => {
 test('scan payloads round-trip and classify every current shape through the parser', () => {
   const examples = [['Al4821', 'account'], ['18vwIN', 'list'], ['ARbd42', 'project'], ['is31Km', 'item'], ['tcGE8q', 'event'], ['1Syste', 'event']] as const
   for (const [id, kind] of examples) {
-    const decoded = decodeScanCode(bitsFor(id))
+    const decoded = decodeScan(bitsFor(id))
     expect(decoded).toBe(id)
     expect(codeKind(decoded)).toBe(kind)
     expect(isSupportedScanId(id)).toBe(true)
     const bits = bitsFor(id)
-    expect(sampleWrittenScanCode(320, 80, (x, y) => bits[Math.floor(y / 20) * 16 + Math.floor(x / 20)] ? 30 : 245, { x: 0, y: 0, width: 320, height: 80 })).toBe(id)
+    expect(sampleWrittenScan(320, 80, (x, y) => bits[Math.floor(y / 20) * 16 + Math.floor(x / 20)] ? 30 : 245, { x: 0, y: 0, width: 320, height: 80 })).toBe(id)
   }
 })
