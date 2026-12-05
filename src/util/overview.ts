@@ -11,10 +11,7 @@ const table = (title: string, headings: string[], rows: string[][]) => `<section
 
 export function overviewHtml({ directory, records = [], namespaceIds = {} }: OverviewInput): string {
   const shapes = Object.entries(ID_CAPACITY).map(([shape, capacity]) => [code(shape), escape(directory.shapes[shape as keyof typeof ID_CAPACITY] ?? ''), number(capacity), number(records.filter(record => parseCode(record.code)?.shape === shape).length)])
-  const taxonomies = directory.taxonomies.map(taxonomy => {
-    const matching = records.filter(record => taxonomyOf(directory, record.code)?.shorthand === taxonomy.shorthand)
-    return [escape(taxonomy.name), code(taxonomy.pattern, taxonomy.shorthand), code(taxonomy.shape), number(patternCapacity(taxonomy.pattern)), number(matching.length), matching[0] ? code(matching[0].code, taxonomy.shorthand) : '']
-  })
+  const taxonomies = directory.taxonomies.map(taxonomy => [escape(taxonomy.name), code(taxonomy.pattern, taxonomy.shorthand), code(taxonomy.shape), number(patternCapacity(taxonomy.pattern)), number(records.filter(record => taxonomyOf(directory, record.code)?.shorthand === taxonomy.shorthand).length)])
   const namespaces = directory.namespaces.map(namespace => [escape(namespace.shorthand), escape(namespace.name), namespaceIds[namespace.shorthand] ? code(namespaceIds[namespace.shorthand]) : '', number(records.filter(record => record.namespace === namespace.shorthand).length)])
-  return `<div class="idv1-vocabulary">${table('Shapes', ['Pattern', 'Name', 'Capacity', 'Used'], shapes)}${table('Taxonomies', ['Name', 'Pattern', 'Shape', 'Capacity', 'Used', 'Example'], taxonomies)}${table('Namespaces', ['Namespace', 'Name', 'ID', 'Used'], namespaces)}</div>`
+  return `<div class="idv1-vocabulary">${table('Shapes', ['Pattern', 'Name', 'Capacity', 'Used'], shapes)}${table('Taxonomies', ['Name', 'Pattern', 'Shape', 'Capacity', 'Used'], taxonomies)}${table('Namespaces', ['Namespace', 'Name', 'ID', 'Used'], namespaces)}</div>`
 }
