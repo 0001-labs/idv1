@@ -1,3 +1,4 @@
+export type ExplorerRecord = { key: string; id?: string; label: string; kind?: string; href?: string; children?: ExplorerRecord[]; load?: () => Promise<ExplorerRecord[]> };
 export type ExplorerNode = { qualifiedId: string; namespace: string; shape: string; label: string; group: string; at?: number };
 export type ExplorerLink = { subject: string; relation: string; object: string };
 export type ExplorerTaxonomy = { tag: string; name: string; shape: string; pattern: string };
@@ -12,11 +13,12 @@ export type ExplorerData = {
   taxonomy: ExplorerTaxonomy[];
   shapes: ExplorerShape[];
   identifiers: ExplorerIdentifier[];
+  collections?: ExplorerRecord[];
 };
 type Node = ExplorerNode;
 type Taxonomy = ExplorerTaxonomy;
 type Identifier = ExplorerIdentifier;
-export type ExplorerEntry = { path: string[]; id: string; label: string; kind: string; count: number };
+export type ExplorerEntry = { path: string[]; id: string; label: string; kind: string; count: number; href?: string };
 type Entry = ExplorerEntry;
 
 export function createExplorer(data: ExplorerData) {
@@ -64,6 +66,23 @@ export function createExplorer(data: ExplorerData) {
     path: [...path, node.qualifiedId], id: idIn(node.qualifiedId, scope(path)), label: node.label, kind: kindOf(node), count: children.get(node.qualifiedId)?.length ?? 0,
   }));
 
+  const record = (path: string[]) => {
+    let records = data.collections ?? [];
+    let found: ExplorerRecord | undefined;
+    for (const step of path) {
+      found = records.find(entry => `rc:${encodeURIComponent(entry.key)}` === step);
+      if (!found) return undefined;
+      records = found.children ?? [];
+    }
+    return found;
+  };
+  const recordEntries = (path: string[], records: ExplorerRecord[]) => records.map(entry => ({ path: [...path, `rc:${encodeURIComponent(entry.key)}`], id: entry.id ?? '', label: entry.label, kind: entry.kind ?? '', count: entry.children?.length ?? 0, href: entry.href }));
+  const load = async (path: string[]) => {
+    for (let depth = 1; depth <= path.length; depth++) {
+      const entry = record(path.slice(0, depth));
+      if (entry?.load && !entry.children) entry.children = await entry.load();
+    }
+  };
   function entries(path: string[]): Entry[] {
     const at = path.at(-1);
     if (!at) return [
@@ -71,7 +90,9 @@ export function createExplorer(data: ExplorerData) {
       { path: ['namespaces'], id: '', label: 'Namespaces', kind: '', count: namespaces().length },
       { path: ['taxonomies'], id: '', label: 'Taxonomies', kind: '', count: taxonomy.length },
       { path: ['identifiers'], id: '', label: 'Identifiers', kind: '', count: identifiers.length },
+      ...recordEntries([], data.collections ?? []),
     ];
+    if (at.startsWith('rc:')) return recordEntries(path, record(path)?.children ?? []);
     if (at === 'namespaces') return namespaces().map(namespace => ({
       path: [namespace], id: namespace, label: owner(namespace)?.name ?? namespace, kind: 'Namespace', count: topLevel(namespace).length,
     }));
@@ -89,11 +110,12 @@ export function createExplorer(data: ExplorerData) {
     return rowsOf(path, (children.get(at) ?? []).flatMap(id => nodes.get(id) ?? []));
   }
 
-  const stepName = (path: string[], depth: number) => { const step = path[depth - 1]; return lists[step] ?? (step.startsWith('sh:') ? shapeName(step.slice(3)) : step.startsWith('tx:') ? step.slice(3) : step.startsWith('id:') ? idIn(step.slice(3), scope(path.slice(0, depth - 1))) : idIn(step, scope(path.slice(0, depth - 1)))); };
+  const stepName = (path: string[], depth: number) => { const step = path[depth - 1]; return record(path.slice(0, depth))?.label ?? lists[step] ?? (step.startsWith('sh:') ? shapeName(step.slice(3)) : step.startsWith('tx:') ? step.slice(3) : step.startsWith('id:') ? idIn(step.slice(3), scope(path.slice(0, depth - 1))) : idIn(step, scope(path.slice(0, depth - 1)))); };
   function title(path: string[]) {
     const at = path.at(-1);
     if (!at) return data.name;
     if (lists[at]) return lists[at];
+    if (at.startsWith('rc:')) return record(path)?.label ?? '';
     if (at.startsWith('sh:')) return `${shapeName(at.slice(3))} · Shape`;
     if (at.startsWith('tx:')) return `${taxonomy.find(entry => entry.tag === at.slice(3))?.name ?? at.slice(3)} · Taxonomy`;
     if (at.startsWith('id:')) return `${identifiers.find(entry => identifierKey(entry) === at.slice(3))?.name ?? at.slice(3)} · Identifier`;
@@ -101,14 +123,14 @@ export function createExplorer(data: ExplorerData) {
     const node = nodes.get(at);
     return node ? `${node.label} · ${kindOf(node)}` : '';
   }
-  return { entries, title, stepName };
+  return { entries, title, stepName, load };
 }
 
 export function mountExplorer(surface: HTMLElement, data: ExplorerData) {
   const document = surface.ownerDocument;
   const window = document.defaultView!;
   const abort = new AbortController();
-  const { entries, title, stepName } = createExplorer(data);
+  const { entries, title, stepName, load } = createExplorer(data);
   const taxonomy = data.taxonomy;
   surface.classList.add('explorer');
   const pathLine = document.createElement('nav');
@@ -118,13 +140,13 @@ export function mountExplorer(surface: HTMLElement, data: ExplorerData) {
   rows.className = 'explorer-rows';
   surface.replaceChildren(pathLine, rows);
   const readPath = () => (new URLSearchParams(window.location.search).get('path') ?? '').split(',').filter(Boolean);
-  const href = (path: string[]) => path.length ? `?path=${path.join(',')}` : window.location.pathname;
+  const href = (path: string[]) => { const url = new URL(window.location.href); if (path.length) url.searchParams.set('path', path.join(',')); else url.searchParams.delete('path'); return url.pathname + url.search + url.hash; };
 
-  function link(path: string[], className: string, parts: [string, string][]) {
+  function link(path: string[], className: string, parts: [string, string][], target?: string) {
     const anchor = document.createElement('a');
     anchor.className = className;
-    anchor.href = href(path);
-    anchor.dataset.path = path.join(',');
+    anchor.href = target ?? href(path);
+    if (!target) anchor.dataset.path = path.join(',');
     for (const [text, part] of parts) {
       const span = document.createElement('span');
       span.className = part;
@@ -155,7 +177,7 @@ export function mountExplorer(surface: HTMLElement, data: ExplorerData) {
       [entry.label, ''],
       [entry.kind, 'explorer-dim'],
       [entry.count ? `${String(entry.count).padStart(3)}/` : '    ', 'explorer-mono explorer-dim'],
-    ])));
+    ], entry.href)));
     if (!list.length) {
       const empty = document.createElement('p');
       empty.className = 'explorer-row explorer-dim';
@@ -165,9 +187,23 @@ export function mountExplorer(surface: HTMLElement, data: ExplorerData) {
     if (focusFirst) (rows.querySelector<HTMLElement>('a') ?? pathLine.lastElementChild as HTMLElement)?.focus();
   }
 
+  let pending = 0;
+  async function show(focus = false) {
+    const current = ++pending;
+    const path = readPath();
+    surface.setAttribute('aria-busy', 'true');
+    try {
+      await load(path);
+      if (current === pending && !abort.signal.aborted) render(focus);
+    } catch {
+      if (current === pending && !abort.signal.aborted) { render(); rows.textContent = 'Could not load these records. Open this list again to retry.'; }
+    } finally {
+      if (current === pending) surface.removeAttribute('aria-busy');
+    }
+  }
   function go(path: string[]) {
     window.history.pushState(null, '', href(path));
-    render(true);
+    void show(true);
   }
 
   surface.addEventListener('click', event => {
@@ -190,8 +226,8 @@ export function mountExplorer(surface: HTMLElement, data: ExplorerData) {
       go(readPath().slice(0, -1));
     }
   }, { signal: abort.signal });
-  window.addEventListener('popstate', () => render(true), { signal: abort.signal });
+  window.addEventListener('popstate', () => { void show(true); }, { signal: abort.signal });
 
-  render();
+  void show();
   return () => { abort.abort(); surface.replaceChildren(); };
 }
