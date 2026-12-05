@@ -1,5 +1,5 @@
 import { parseCode, type CodeKind } from './identifier'
-import { blockedCodeLetters, blockedProjectCode } from './words'
+import { blockedCodeLetters, blockedProjectCode } from './util/blockedWords'
 import { JUNCTION_SEPARATOR } from './junction'
 import { namespaceHealth, namespaceOf, type Namespace } from './namespace'
 import { taxonomyHealth, taxonomyOf, type Taxonomy } from './taxonomy'

@@ -1,4 +1,4 @@
-import { blockedCodeLetters, blockedProjectCode } from './words'
+import { blockedCodeLetters, blockedProjectCode } from './util/blockedWords'
 
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
 export const CAPITALS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
