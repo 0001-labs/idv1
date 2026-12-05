@@ -19,7 +19,7 @@
   ],
   "type": "module",
   "exports": {
-    ".": "./src/idv1.ts",
+    ".": "./src/directory.ts",
     "./register": "./register.mjs"
   },
   "engines": {

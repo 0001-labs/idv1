@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test'
-import { directoryHealth, readDirectory, resolveCode, runDirectoryCommand, taxonomyOf } from '../src/idv1'
+import { directoryHealth, readDirectory, resolveCode, runDirectoryCommand, taxonomyOf } from '../src/directory'
 
 const shop = JSON.stringify({
   namespaces: [{ shorthand: 'SH', name: 'Shop' }],
