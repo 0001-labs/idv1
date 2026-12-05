@@ -1,10 +1,21 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import '../register.mjs'
-const { runDirectoryCommand } = await import('../src/idv1.ts')
+const { runDirectoryCommand, hardcodedCodes } = await import('../src/idv1.ts')
 
 const [command, ...args] = process.argv.slice(2)
+if (command === 'hardcoded') {
+  const files = {}
+  const walk = path => {
+    if (statSync(path).isDirectory()) { for (const name of readdirSync(path)) if (!name.startsWith('.') && !['node_modules', 'dist', 'build'].includes(name)) walk(join(path, name)) }
+    else if (/\.(c|m)?(j|t)sx?$|\.swift$/.test(path)) files[path] = readFileSync(path, 'utf8')
+  }
+  for (const path of args.length ? args : ['.']) walk(path)
+  const found = hardcodedCodes(files)
+  console.log(found.length ? found.map(({ path, line, code }) => `${path}:${line} ${code}`).join('\n') : 'no codes written into source')
+  process.exit(found.length ? 1 : 0)
+}
 let dir = resolve(process.cwd())
 while (!existsSync(join(dir, '.id')) && dirname(dir) !== dir) dir = dirname(dir)
 const file = join(dir, '.id')

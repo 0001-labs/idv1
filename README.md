@@ -48,9 +48,10 @@ NNsvLL Service
 npx idv1 directory        # the vocabulary, and whether it is healthy
 npx idv1 health           # exits 1 with each problem
 npx idv1 resolve co12Ca   # the shape, taxonomy and namespace a code reads as
+npx idv1 hardcoded src    # exits 1 with each quoted -NS-code written into source
 ```
 
-The same operations are exported: `readDirectory`, `writeDirectory`, `directoryHealth`, `resolveCode`, `taxonomyOf`, `describeDirectory` and `runDirectoryCommand`.
+The same operations are exported: `readDirectory`, `writeDirectory`, `directoryHealth`, `resolveCode`, `taxonomyOf`, `describeDirectory`, `runDirectoryCommand` and `hardcodedCodes`. `recordHealth(directory, records, released)` checks an app's coded records against its `.id`: each code parses, fits its taxonomy pattern, sits in a declared namespace and is unique, and a record's code matches the one it was released with. Run both before every release, so codes are read from records and never typed into code.
 
 The package ships TypeScript source. Bundlers and `tsx` read it directly. Plain Node 22.18 or later imports `@0001-labs/idv1/register` first, then dynamically imports the package.
 

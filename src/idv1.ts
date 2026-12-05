@@ -47,6 +47,33 @@ export function directoryHealth(directory: Directory): string[] {
   return problems
 }
 
+export type CodeRecord = { key: string; code: string; namespace?: string; pattern?: string }
+
+export function recordHealth(directory: Directory, records: CodeRecord[], released: CodeRecord[] = []): string[] {
+  const problems: string[] = []
+  const owners = new Map<string, string>()
+  const before = new Map(released.map(record => [record.key, record]))
+  for (const { key, code, namespace, pattern } of records) {
+    const qualified = `-${namespace ?? ''}-${code}`
+    if (!parseCode(code)) problems.push(`${key}: ${code} is not a code`)
+    else if (pattern && taxonomyOf(directory, code)?.pattern.replace(/\s/g, '') !== pattern.replace(/\s/g, '')) problems.push(`${key}: ${code} does not fit ${pattern}`)
+    if (namespace && !directory.namespaces.some(entry => entry.shorthand === namespace)) problems.push(`${key}: namespace ${namespace} is not in .id`)
+    if (owners.has(qualified)) problems.push(`${key}: ${qualified} already belongs to ${owners.get(qualified)}`)
+    owners.set(qualified, key)
+    const old = before.get(key)
+    if (old && (old.code !== code || (old.namespace ?? '') !== (namespace ?? ''))) problems.push(`${key}: released as -${old.namespace ?? ''}-${old.code}, now ${qualified}; a code never changes`)
+  }
+  return problems
+}
+
+const QUOTED_CODE = /(['"`])-([A-Z]{2})-([A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6})*)\1/g
+
+export function hardcodedCodes(files: Record<string, string>): { path: string; line: number; code: string }[] {
+  return Object.entries(files).flatMap(([path, text]) => [...text.matchAll(QUOTED_CODE)]
+    .filter(match => match[3].split(JUNCTION_SEPARATOR).every(part => parseCode(part)))
+    .map(match => ({ path, line: text.slice(0, match.index).split('\n').length, code: `-${match[2]}-${match[3]}` })))
+}
+
 export function resolveCode(directory: Directory, value: string): Resolved[] {
   const qualified = /^-([A-Z]{2})-(.+)$/.exec(value)
   return (qualified ? qualified[2] : value).split(JUNCTION_SEPARATOR).map(id => {
@@ -85,6 +112,6 @@ export function runDirectoryCommand(command: string | undefined, args: string[],
     case 'health': return { code: problems.length ? 1 : 0, out: problems.length ? problems.join('\n') : 'healthy' }
     case 'resolve': return args.length ? { code: 0, out: args.map(value => describeResolved(directory, resolveCode(directory, value))).join('\n\n') } : { code: 2, out: 'idv1 resolve <code | junction | -NS-code>' }
     case 'directory': case undefined: return { code: 0, out: describeDirectory(directory, problems) }
-    default: return { code: 2, out: 'idv1 directory | health | resolve <code>' }
+    default: return { code: 2, out: 'idv1 directory | health | resolve <code> | hardcoded [path…]' }
   }
 }
