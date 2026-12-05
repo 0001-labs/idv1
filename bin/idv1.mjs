@@ -3,9 +3,18 @@ import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { register } from 'node:module'
 
-register('data:text/javascript,' + encodeURIComponent(`export async function resolve(specifier, context, next) {
-  if (/^\\.\\.?\\//.test(specifier) && !/\\.[cm]?[jt]s$/.test(specifier) && context.parentURL?.includes('/src/')) return next(specifier + '.ts', context)
+const source = new URL('../src/', import.meta.url).href
+register('data:text/javascript,' + encodeURIComponent(`import { readFileSync } from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
+import { fileURLToPath } from 'node:url'
+const source = ${JSON.stringify(source)}
+export async function resolve(specifier, context, next) {
+  if (context.parentURL?.startsWith(source) && /^\\.\\.?\\//.test(specifier) && !/\\.[cm]?[jt]s$/.test(specifier)) return next(specifier + '.ts', context)
   return next(specifier, context)
+}
+export async function load(url, context, next) {
+  if (url.startsWith(source) && url.endsWith('.ts')) return { format: 'module', source: stripTypeScriptTypes(readFileSync(fileURLToPath(url), 'utf8')), shortCircuit: true }
+  return next(url, context)
 }`))
 const { runArchitectureCommand } = await import('../src/architecture.ts')
 
