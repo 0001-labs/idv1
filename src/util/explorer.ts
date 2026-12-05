@@ -1,3 +1,5 @@
+import { ID_CAPACITY, patternCapacity } from './capacity'
+
 export type ExplorerRecord = { key: string; id?: string; label: string; kind?: string; href?: string; children?: ExplorerRecord[]; load?: () => Promise<ExplorerRecord[]> };
 export type ExplorerNode = { qualifiedId: string; namespace: string; shape: string; label: string; group: string; at?: number };
 export type ExplorerLink = { subject: string; relation: string; object: string };
@@ -18,7 +20,7 @@ export type ExplorerData = {
 type Node = ExplorerNode;
 type Taxonomy = ExplorerTaxonomy;
 type Identifier = ExplorerIdentifier;
-export type ExplorerEntry = { path: string[]; id: string; label: string; kind: string; count: number; href?: string; gap?: true };
+export type ExplorerEntry = { path: string[]; id: string; label: string; kind: string; count: number; capacity?: number; href?: string; gap?: true };
 type Entry = ExplorerEntry;
 
 export function createExplorer(data: ExplorerData) {
@@ -45,11 +47,11 @@ export function createExplorer(data: ExplorerData) {
   const topLevel = (namespace: string) => [...nodes.values()].filter(node => node.namespace === namespace && node.at === undefined
     && !(parents.get(node.qualifiedId) ?? []).some(parent => nodes.get(parent)?.namespace === namespace));
   const owner = (namespace: string) => data.namespaces.find(entry => entry.pair === namespace);
-  const short = (id: string) => id.length === 2 ? id : id.slice(1, 3) + id.slice(4);
+  const short = (id: string) => id.length === 2 ? id : id.slice(1, 3) + ' ' + id.slice(4);
   const byKind = (a: Node, b: Node) => (b.at ?? 0) - (a.at ?? 0) || a.group.localeCompare(b.group) || a.label.localeCompare(b.label);
 
   const tagged = (entry: Taxonomy) => [...nodes.values()].filter(node =>
-    node.shape === entry.shape && node.qualifiedId.slice(4).slice(entry.pattern.indexOf(entry.tag)).startsWith(entry.tag));
+    node.shape === entry.shape && node.qualifiedId.slice(4).startsWith(entry.tag));
   const identifierKey = (entry: Identifier) => `-${entry.namespace}-${entry.code}`;
   const named = (id: string) => {
     const entry = identifiers.find(entry => identifierKey(entry) === id);
@@ -62,7 +64,7 @@ export function createExplorer(data: ExplorerData) {
   const ofShape = (name: string) => [...nodes.values()].filter(node => node.shape === name);
   const scope = (path: string[]) => { const at = path.at(-1); return !at || lists[at] ? data.namespace : at.length === 2 ? at : at.includes(':') ? '' : nodes.get(at)?.namespace ?? ''; };
   const idIn = (id: string, namespace: string) => id.length > 2 && id.slice(1, 3) === namespace ? id.slice(4) : short(id);
-  const kindOf = (node: Node) => taxonomy.find(entry => entry.shape === node.shape && node.qualifiedId.slice(4).slice(entry.pattern.indexOf(entry.tag)).startsWith(entry.tag))?.name ?? shapeName(node.shape);
+  const kindOf = (node: Node) => taxonomy.find(entry => entry.shape === node.shape && node.qualifiedId.slice(4).startsWith(entry.tag))?.name ?? shapeName(node.shape);
   const rowsOf = (path: string[], list: Node[]): Entry[] => list.sort(byKind).map(node => ({
     path: [...path, node.qualifiedId], id: idIn(node.qualifiedId, scope(path)), label: node.label, kind: kindOf(node), count: children.get(node.qualifiedId)?.length ?? 0,
   }));
@@ -87,8 +89,8 @@ export function createExplorer(data: ExplorerData) {
   function entries(path: string[]): Entry[] {
     const at = path.at(-1);
     if (!at) return [
-      ...shapes.map(kind => ({ path: [`sh:${kind.name}`], id: kind.pattern, label: plural(kind.label), kind: '', count: ofShape(kind.name).length })),
-      { path: ['namespaces'], id: '', label: 'Namespaces', kind: '', count: namespaces().length, gap: true as const },
+      ...shapes.map(kind => ({ path: [`sh:${kind.name}`], id: kind.pattern, label: plural(kind.label), kind: '', count: ofShape(kind.name).length, capacity: ID_CAPACITY[kind.name as keyof typeof ID_CAPACITY] })),
+      { path: ['namespaces'], id: '', label: 'Namespaces', kind: '', count: namespaces().length, capacity: 26 ** 2, gap: true as const },
       { path: ['taxonomies'], id: '', label: 'Taxonomies', kind: '', count: taxonomy.length },
       { path: ['identifiers'], id: '', label: 'Identifiers', kind: '', count: identifiers.length },
       ...recordEntries([], data.collections ?? []),
@@ -98,7 +100,7 @@ export function createExplorer(data: ExplorerData) {
       path: [namespace], id: namespace, label: owner(namespace)?.name ?? namespace, kind: 'Namespace', count: topLevel(namespace).length,
     }));
     if (at === 'taxonomies') return taxonomy.map(entry => ({
-      path: [`tx:${entry.tag}`], id: entry.pattern, label: entry.name, kind: shapeName(entry.shape), count: tagged(entry).length,
+      path: [`tx:${entry.tag}`], id: entry.pattern, label: entry.name, kind: shapeName(entry.shape), count: tagged(entry).length, capacity: patternCapacity(entry.pattern),
     }));
     if (at === 'identifiers') return identifiers.map(entry => ({
       path: [`id:${identifierKey(entry)}`], id: idIn(identifierKey(entry), scope(path)), label: entry.name, kind: named(identifierKey(entry))[0] ? kindOf(named(identifierKey(entry))[0]) : shapeName(entry.shape), count: named(identifierKey(entry)).length,
@@ -175,7 +177,7 @@ export function mountExplorer(surface: HTMLElement, data: ExplorerData) {
     rows.replaceChildren(...list.map(entry => link(entry.path, entry.gap ? 'explorer-row explorer-gap' : 'explorer-row', [
       [entry.id.padEnd(8), 'explorer-mono'],
       [entry.label, ''],
-      [entry.kind, 'explorer-dim'],
+      [entry.capacity === undefined ? entry.kind : `${entry.capacity.toLocaleString('en-US')} capacity`, 'explorer-dim'],
       [entry.count ? `${String(entry.count).padStart(3)}/` : '    ', 'explorer-mono explorer-dim'],
     ], entry.href)));
     if (!list.length) {
