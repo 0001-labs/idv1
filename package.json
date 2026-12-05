@@ -22,7 +22,9 @@
     ".": "./src/directory.ts",
     "./register": "./register.mjs",
     "./explorer": "./src/util/explorer.ts",
-    "./explorer.css": "./src/util/explorer.css"
+    "./explorer.css": "./src/util/explorer.css",
+    "./overview": "./src/util/overview.ts",
+    "./overview.css": "./src/util/overview.css"
   },
   "engines": {
     "node": ">=22.18"

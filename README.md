@@ -74,3 +74,5 @@ The [specification](https://idv1.0001.dev/docs/spec) owns the code design. [MIT 
 ## Release 4
 
 The five masks are `LLNNNN`, `LLNNLL`, `LLLLNN`, `LLLLLL` and the remaining `XXXXXX` codes. Taxonomy always starts at position zero. Namespace is external context, never inferred from letters inside a code. Upgrading requires reminting affected records and their references; existing applications stay on their pinned release until migrated. Total structural capacity remains 62⁶; a pool can reset and reissue short handles when exhausted. Keep durable record keys and allocation context separate from those handles.
+
+`overviewHtml({ directory, records, namespaceIds })` from `@0001-labs/idv1/overview` renders separate Shapes, Taxonomies and Namespaces tables. Import `@0001-labs/idv1/overview.css` for the base layout; hosts supply theme variables. Namespace labels contain no dashes. Capacities come from the package; record counts come from the supplied catalogue.
