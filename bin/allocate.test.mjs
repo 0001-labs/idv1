@@ -17,7 +17,7 @@ const run = (cwd, ...args) => new Promise((resolve, reject) => {
   child.on('exit', code => code ? reject(new Error(error)) : resolve(output.trim()))
 })
 test('allocations round trip and are unique within each namespace', () => {
-  const directory = readDirectory('LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nAB First\nCD Second\ncoLLLL Component\nAB coAbCd = button\nCD coAbCd = button\n')
+  const directory = readDirectory('LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nAB First\nCD Second\ncoLLLL Component\nAB coAbCd = button AB label\nCD coAbCd = button\n')
   assert.deepEqual(directoryHealth(directory), [])
   assert.deepEqual(readDirectory(writeDirectory(directory)), directory)
   directory.allocations.push({ ...directory.allocations[0], key: 'other' })

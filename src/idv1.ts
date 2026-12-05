@@ -24,7 +24,7 @@ export function readDirectory(text: string): Directory {
   const directory: Directory = { shapes: {}, namespaces: [], taxonomies: [], allocations: [], identifiers: [], unread: [] }
   const lines = text.split(/\r?\n/)
   const shapes = lines.slice(0, SHAPES.length).map(line => line.trim())
-  const entries = lines.slice(SHAPES.length).filter(line => !line.trimStart().startsWith('#')).join('\n').split(ENTRY_START).flatMap(section => section.split('\n')).map(line => line.trim()).filter(Boolean)
+  const entries = lines.slice(SHAPES.length).filter(line => !line.trimStart().startsWith('#')).flatMap(line => /^[A-Z]{2} [A-Za-z0-9]{6} = /.test(line.trim()) ? [line] : line.split(ENTRY_START)).map(line => line.trim()).filter(Boolean)
   ;[...shapes, ...entries].forEach((line, index) => {
     const [key, ...rest] = line.split(' '), name = rest.join(' ')
     if (index < SHAPES.length) { if (line !== SHAPES[index]) directory.shapes[SHAPES[index]] = line }
