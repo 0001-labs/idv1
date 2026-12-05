@@ -178,7 +178,7 @@ export function mountExplorer(surface: HTMLElement, data: ExplorerData) {
       [entry.kind, 'explorer-dim'],
       [entry.count ? `${String(entry.count).padStart(3)}/` : '    ', 'explorer-mono explorer-dim'],
     ], entry.href)));
-    if (!list.length) {
+    if (!list.length && !data.nodes.some(node => node.qualifiedId === path.at(-1))) {
       const empty = document.createElement('p');
       empty.className = 'explorer-row explorer-dim';
       empty.textContent = 'Nothing recorded inside.';
