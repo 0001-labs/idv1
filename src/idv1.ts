@@ -11,8 +11,11 @@ export type Resolved = { id: string; shape: CodeShape | null; namespace?: Namesp
 const SHAPES: CodeShape[] = ['LLNNNN', 'NNLLLL', 'LLLLNN', 'LLNNXX', 'XXXXXX']
 const list = <T>(value: unknown): T[] => (Array.isArray(value) ? value : []) as T[]
 
-const SECTIONS = ['namespaces', 'taxonomies', 'ids', 'facts'] as const
 export const patternShape = (pattern: string) => parseCode(pattern.replace(/N/g, '1').replace(/[LXOP]/g, 'a'))?.shape ?? null
+const NAMESPACE_KEY = /^[A-Z]{2}$/
+const TAXONOMY_KEY = /^(?=[NLXOP]*[a-z]{2}[NLXOP]*$).{6}$/
+const RELATION = /^r[A-Z][A-Za-z]{4}$/
+const FACT = /^[A-Za-z0-9]{6} r[A-Z][A-Za-z]{4} [A-Za-z0-9]{6}$/
 
 export function readDirectory(text: string): Directory {
   if (text.trimStart().startsWith('{')) {
@@ -20,27 +23,25 @@ export function readDirectory(text: string): Directory {
     return { shapes: value.shapes ?? {}, namespaces: list(value.namespaces), taxonomies: list(value.taxonomies), parts: list(value.parts), facts: list(value.facts) }
   }
   const directory: Directory = { shapes: {}, namespaces: [], taxonomies: [], parts: [], facts: [] }
-  let section = '', shapeLine = 0
-  for (const line of text.split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#'))) {
-    if ((SECTIONS as readonly string[]).includes(line)) { section = line; continue }
+  text.split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#')).forEach((line, index) => {
     const [key, ...rest] = line.split(' '), name = rest.join(' ')
-    if (!section) { const shape = SHAPES[shapeLine++]; if (shape && line !== shape) directory.shapes![shape] = line }
-    else if (section === 'namespaces') directory.namespaces.push({ shorthand: key, name })
-    else if (section === 'taxonomies') directory.taxonomies.push({ shorthand: key.replace(/[^a-z]/g, ''), name, shape: patternShape(key)!, pattern: key })
-    else if (section === 'ids') { const [label, path] = name.split(' @ '); directory.parts.push({ id: key, shape: parseCode(key)?.shape!, name: label, path: path ?? null }) }
-    else if (section === 'facts') directory.facts.push(line)
-  }
+    if (index < SHAPES.length) { if (line !== SHAPES[index]) directory.shapes![SHAPES[index]] = line }
+    else if (NAMESPACE_KEY.test(key)) directory.namespaces.push({ shorthand: key, name })
+    else if (TAXONOMY_KEY.test(key)) directory.taxonomies.push({ shorthand: key.replace(/[^a-z]/g, ''), name, shape: patternShape(key)!, pattern: key })
+    else if (FACT.test(line)) directory.facts.push(line)
+    else { const [label, path] = name.split(' @ '); directory.parts.push({ id: key, shape: parseCode(key)?.shape!, name: label, path: path ?? null }) }
+  })
   return directory
 }
 
 export function writeDirectory(directory: Directory): string {
-  const shapes = Object.keys(directory.shapes ?? {}).length ? SHAPES.map(shape => directory.shapes?.[shape] ?? shape).join('\n') + '\n\n' : ''
-  return shapes + [
-    ['namespaces', directory.namespaces.map(({ shorthand, name }) => `${shorthand} ${name}`)],
-    ['taxonomies', directory.taxonomies.map(({ pattern, name }) => `${pattern.replace(/\s/g, '')} ${name}`)],
-    ['ids', directory.parts.map(({ id, name, path }) => `${id} ${name}${path ? ` @ ${path}` : ''}`)],
-    ['facts', directory.facts],
-  ].filter(([, lines]) => lines.length).map(([section, lines]) => [section, ...lines].join('\n')).join('\n\n') + '\n'
+  return [
+    SHAPES.map(shape => directory.shapes?.[shape] ?? shape),
+    directory.namespaces.map(({ shorthand, name }) => `${shorthand} ${name}`),
+    directory.taxonomies.map(({ pattern, name }) => `${pattern.replace(/\s/g, '')} ${name}`),
+    directory.parts.map(({ id, name, path }) => `${id} ${name}${path ? ` @ ${path}` : ''}`),
+    directory.facts,
+  ].filter(lines => lines.length).map(lines => lines.join('\n')).join('\n\n') + '\n'
 }
 
 export function directoryHealth(directory: Directory, exists: (path: string) => boolean = () => true): string[] {
@@ -57,11 +58,12 @@ export function directoryHealth(directory: Directory, exists: (path: string) => 
     if (shape !== part.shape) problems.push(`${part.id} reads as ${shape ?? 'no shape'}, not ${part.shape}`)
     else if (shape === 'LLLLNN' ? blockedLLLLNNCode(part.id) : blockedCodeLetters(part.id)) problems.push(`${part.id} uses blocked letters or digits`)
     if (!part.name) problems.push(`${part.id} has no name`)
+    if (TAXONOMY_KEY.test(part.id) || FACT.test(`${part.id} ${part.name}`)) problems.push(`${part.id} would read back as a taxonomy or a fact`)
     if (part.path && !exists(part.path)) problems.push(`${part.id}: ${part.path} is gone`)
   }
   for (const fact of directory.facts) {
     const [subject, relation, object, extra] = fact.split(' ')
-    if (extra !== undefined || !/^r[A-Za-z]{5}$/.test(relation ?? '')) problems.push(`Not a fact: ${fact}`)
+    if (extra !== undefined || !RELATION.test(relation ?? '')) problems.push(`Not a fact: ${fact}`)
     else for (const id of [subject, object]) if (!ids.has(id)) problems.push(`Unknown id ${id} in: ${fact}`)
   }
   return problems
