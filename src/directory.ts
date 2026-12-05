@@ -1,4 +1,3 @@
-export type { AccountId, ListId, ProjectId, ItemId, EventId } from './identifier'
 export * from './identifier'
 export type { Namespace } from './namespace'
 export { taxonomyOf, type Taxonomy } from './taxonomy'

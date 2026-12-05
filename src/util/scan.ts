@@ -1,4 +1,4 @@
-import { ALPHABET, isAccountCode, isListCode, parseCode, type Id } from '../identifier'
+import { ALPHABET, isCodeOf, parseCode, type CodeShape, type Id } from '../identifier'
 
 const alphabet = ALPHABET
 export const scanColumns = 16
@@ -93,8 +93,7 @@ export function decodeScan(bits: readonly boolean[]): Id | null {
   return parseCode(id)?.id ?? null
 }
 
-export const isListScanId = (id: string): boolean => isListCode(id)
-export const isUserScanId = (id: string): boolean => isAccountCode(id)
+export const isScanIdOf = (shape: CodeShape, id: string): boolean => isCodeOf(shape, id)
 export const isSupportedScanId = (id: string): boolean => parseCode(id) !== null
 
 export type ScanRect = { x: number; y: number; width: number; height: number }

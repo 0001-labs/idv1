@@ -4,11 +4,11 @@
 
 Ezo list: [`35nuCA`](https://ezo.gs/35nuCA) (IDv1), where this project's documentation lives.
 
-The five-shape identifier library: Account `LLNNNN`, List `NNLLLL`, Project `LLLLNN`, Item `LLNNXX` with a nonnumeric final pair, and Event as the remaining exact six ASCII base62 strings. `directory.ts` assembles the public API from `identifier.ts`, `namespace.ts`, `taxonomy.ts`, the `.id` model in `idv1.ts`, and the capacity, blocked words and scan utilities. `util/scan.ts` owns drawing and reading; `util/explorer.ts` owns the reusable graph explorer and its browser mount. Hosts supply records, taxonomy, names, authentication and theme variables. `parseCode` owns classification and branding; generators, junctions and scan readers use it. `identifier.ts` also joins and splits junctions. `util/capacity.ts` counts structural capacity before filters. Public MIT source on GitHub and npm: no personal identifiers or product addresses in library code. Identifiers do not confer access. The [public specification](https://idv1.0001.dev/docs/spec) owns the identifier design; README covers package usage. App wire formats remain separate.
+The five-shape identifier library: `LLNNNN`, `NNLLLL`, `LLLLNN`, `LLNNXX` with a nonnumeric final pair, and `XXXXXX` as the remaining exact six ASCII base62 strings. Applications choose words in `.id`’s optional `shapes` map; names do not reserve taxonomies. `directory.ts` assembles the API from `identifier.ts`, `namespace.ts`, `taxonomy.ts`, the `.id` model in `idv1.ts`, and the capacity, blocked-word and scan utilities. `parseCode` owns classification and branding; generators, junctions and scans use it. `util/explorer.ts` owns the reusable graph explorer and browser mount. Hosts supply records, lazy source collections, authentication and theme variables. Public MIT source on GitHub and npm: no personal identifiers or product addresses in library code. The public specification owns the code design; README covers usage. App wire formats remain separate.
 
 `idv1.ts` reads a codebase's `.id` file and backs the `idv1` command (`bin/idv1.mjs`: directory, status, health, resolve). The package ships TypeScript source, and Node refuses to strip types under `node_modules`, so `register.mjs` (exported as `@0001-labs/idv1/register`) installs in-thread hooks that strip the package's own types; the bin and plain Node consumers such as System's `system` command import it first. Test the command from a packed install (`pnpm pack`, then `npm i` the tarball in a temporary folder), not only from the repo.
 
-Release 1 changes the five-shape API. See README for migration from 0.3.x. Sync 1 copies and dependency pins move only when a consumer explicitly upgrades.
+Release 2 names shapes by pattern. See README for migration from 1.x. Sync 1 copies and dependency pins move only when a consumer explicitly upgrades.
 
 ## System parts
 
@@ -26,7 +26,7 @@ System node: `id1` ([map](https://system.0001.dev/system?focus=id1)). Follow the
 
 ## Putting it in a product
 
-Copy it with Sync 1: `"ID 1": { "ids": { "to": "shared/idv1" } }` in the product's `sync.json`, then `sync1`. The folder belongs to the copy whole; never edit it. The product keeps its own database side: drawing a candidate until it is free, the `code` field and its `by_code` index, a backfill, and its own words for the kinds (Peer calls an item a listing, Ins a clip and a list a category). Choose the shape by what the thing is, as the [public specification](https://idv1.0001.dev/docs/spec) says: a person is an account, something that holds things is a list, one thing kept is an item. Draw codes with `codeCandidate(kind)` or a template that keeps the specification's rules, and read them with `isCodeOf(kind, …)` rather than a product's own patterns.
+Copy it with Sync 1: `"ID 1": { "ids": { "to": "shared/idv1" } }` in the product's `sync.json`, then `sync1`. The folder belongs to the copy whole; never edit it. The product keeps its own database side: drawing a candidate until it is free, the `code` field and its `by_code` index, a backfill, and its own words for the kinds (Peer calls an item a listing, Ins a clip and a list a category). Choose the shape by what the thing is, as the [public specification](https://idv1.0001.dev/docs/spec) says: a person is an account, something that holds things is a list, one thing kept is an item. Draw codes with `codeCandidate(shape)` or a template that keeps the specification's rules, and read them with `isCodeOf(shape, …)` rather than a product's own patterns.
 
 ## Git commits
 

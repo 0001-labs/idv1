@@ -1,24 +1,24 @@
-import { JUNCTION_SEPARATOR, parseCode, type CodeKind } from './identifier'
-import { blockedCodeLetters, blockedProjectCode } from './util/blockedWords'
+import { JUNCTION_SEPARATOR, parseCode, type CodeShape } from './identifier'
+import { blockedCodeLetters, blockedLLLLNNCode } from './util/blockedWords'
 import { namespaceHealth, namespaceOf, type Namespace } from './namespace'
 import { taxonomyHealth, taxonomyOf, type Taxonomy } from './taxonomy'
 
-export type { Namespace } from './namespace'
-export { taxonomyOf, type Taxonomy } from './taxonomy'
-export type Part = { id: string; shape: CodeKind; name: string; path: string | null }
-export type Directory = { namespaces: Namespace[]; taxonomies: Taxonomy[]; parts: Part[]; facts: string[] }
-export type Resolved = { id: string; shape: CodeKind | null; namespace?: Namespace; taxonomy?: Taxonomy; part?: Part; facts: string[] }
+export type Part = { id: string; shape: CodeShape; name: string; path: string | null }
+export type ShapeNames = Partial<Record<CodeShape, string>>
+export type Directory = { shapes?: ShapeNames; namespaces: Namespace[]; taxonomies: Taxonomy[]; parts: Part[]; facts: string[] }
+export type Resolved = { id: string; shape: CodeShape | null; namespace?: Namespace; taxonomy?: Taxonomy; part?: Part; facts: string[] }
 
-const SHAPES: CodeKind[] = ['account', 'list', 'project', 'item', 'event']
+const SHAPES: CodeShape[] = ['LLNNNN', 'NNLLLL', 'LLLLNN', 'LLNNXX', 'XXXXXX']
 const list = <T>(value: unknown): T[] => (Array.isArray(value) ? value : []) as T[]
 
 export function readDirectory(text: string): Directory {
   const value = JSON.parse(text) as Partial<Directory>
-  return { namespaces: list(value.namespaces), taxonomies: list(value.taxonomies), parts: list(value.parts), facts: list(value.facts) }
+  return { shapes: value.shapes ?? {}, namespaces: list(value.namespaces), taxonomies: list(value.taxonomies), parts: list(value.parts), facts: list(value.facts) }
 }
 
 export function directoryHealth(directory: Directory, exists: (path: string) => boolean = () => true): string[] {
   const problems: string[] = []
+  for (const [shape, name] of Object.entries(directory.shapes ?? {})) if (!SHAPES.includes(shape as CodeShape) || typeof name !== 'string' || !name.trim()) problems.push(`Invalid shape name: ${shape}`)
   const seen = (values: string[], what: string) => values.forEach((value, index) => { if (values.indexOf(value) !== index) problems.push(`${what} ${value} is declared twice`) })
   problems.push(...namespaceHealth(directory.namespaces), ...taxonomyHealth(directory.taxonomies))
   seen(directory.namespaces.map(namespace => namespace.shorthand), 'Namespace')
@@ -26,9 +26,9 @@ export function directoryHealth(directory: Directory, exists: (path: string) => 
   seen(directory.parts.map(part => part.id), 'Id')
   const ids = new Set(directory.parts.map(part => part.id))
   for (const part of directory.parts) {
-    const shape = parseCode(part.id)?.kind
+    const shape = parseCode(part.id)?.shape
     if (shape !== part.shape) problems.push(`${part.id} reads as ${shape ?? 'no shape'}, not ${part.shape}`)
-    else if (shape === 'project' ? blockedProjectCode(part.id) : blockedCodeLetters(part.id)) problems.push(`${part.id} uses blocked letters or digits`)
+    else if (shape === 'LLLLNN' ? blockedLLLLNNCode(part.id) : blockedCodeLetters(part.id)) problems.push(`${part.id} uses blocked letters or digits`)
     if (!part.name) problems.push(`${part.id} has no name`)
     if (part.path && !exists(part.path)) problems.push(`${part.id}: ${part.path} is gone`)
   }
@@ -44,7 +44,7 @@ export function resolveCode(directory: Directory, value: string): Resolved[] {
   const qualified = /^-([A-Z]{2})-(.+)$/.exec(value)
   const ids = (qualified ? qualified[2] : value).split(JUNCTION_SEPARATOR)
   return ids.map(id => {
-    const shape = parseCode(id)?.kind ?? null
+    const shape = parseCode(id)?.shape ?? null
     const namespace = namespaceOf(directory, id, qualified?.[1])
     const facts = directory.facts.filter(fact => { const [subject, , object] = fact.split(' '); return subject === id || object === id })
     return { id, shape, namespace, taxonomy: shape ? taxonomyOf(directory, id) : undefined, part: directory.parts.find(part => part.id === id), facts }
@@ -72,7 +72,7 @@ export function describeStatus(directory: Directory, problems: string[]): string
     `${count(directory.parts.length, 'part')} · ${count(directory.facts.length, 'fact')} · ${count(directory.namespaces.length, 'namespace')} · ${count(directory.taxonomies.length, 'taxonomy', 'taxonomies')}`,
     problems.length ? `${count(problems.length, 'problem')}: run idv1 health` : 'healthy',
     '',
-    ...shapes.map(([shape, n]) => `  ${shape.padEnd(9)}${n}`),
+    ...shapes.map(([shape, n]) => `  ${shape.padEnd(9)}${n}  ${directory.shapes?.[shape] ?? shape}`),
     ...directory.taxonomies.map(taxonomy => `  ${taxonomy.shorthand.padEnd(9)}${directory.parts.filter(part => taxonomyOf(directory, part.id) === taxonomy).length}  ${taxonomy.name}`),
   ].join('\n')
 }
@@ -84,6 +84,9 @@ export function describeDirectory(directory: Directory): string {
   const line = (part: Part | undefined, id: string, depth: number) => `${'  '.repeat(depth)}${id}  ${part?.name ?? '?'}${part && taxonomyOf(directory, id) ? `  (${taxonomyOf(directory, id)!.name})` : ''}${part?.path ? `  ${part.path}` : ''}`
   const tree = (id: string, depth: number, trail: Set<string>): string[] => trail.has(id) ? [] : [line(directory.parts.find(part => part.id === id), id, depth), ...children(id).flatMap(child => tree(child, depth + 1, new Set([...trail, id])))]
   return [
+    'Shapes',
+    ...SHAPES.map(shape => `  ${shape}  ${directory.shapes?.[shape] ?? shape}`),
+    '',
     'Namespaces',
     ...directory.namespaces.map(({ shorthand, name }) => `  ${shorthand}  ${name}`),
     '',

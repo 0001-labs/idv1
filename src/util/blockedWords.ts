@@ -19,6 +19,6 @@ export function blockedCodeLetters(letters: string): boolean {
   return BLOCKED_CODE_WORDS.some(word => small.includes(word))
 }
 
-export function blockedProjectCode(code: string): boolean {
+export function blockedLLLLNNCode(code: string): boolean {
   return blockedCodeLetters(code.slice(0, 4)) || BLOCKED_CODE_DIGITS.includes(code.slice(4))
 }

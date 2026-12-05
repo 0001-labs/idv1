@@ -1,9 +1,9 @@
-import { CODE_PATTERN, parseCode, type CodeKind } from './identifier'
+import { CODE_PATTERN, parseCode, type CodeShape } from './identifier'
 
-export type Taxonomy = { shorthand: string; name: string; shape: CodeKind; pattern: string }
+export type Taxonomy = { shorthand: string; name: string; shape: CodeShape; pattern: string }
 
 export function taxonomyOf(directory: { taxonomies: Taxonomy[] }, id: string): Taxonomy | undefined {
-  const shape = parseCode(id)?.kind
+  const shape = parseCode(id)?.shape
   return directory.taxonomies.find(taxonomy => {
     const at = taxonomy.pattern.replace(/\s/g, '').indexOf(taxonomy.shorthand)
     return taxonomy.shape === shape && at >= 0 && id.slice(at, at + 2) === taxonomy.shorthand
