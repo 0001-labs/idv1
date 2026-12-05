@@ -91,6 +91,30 @@ export function codeCandidate<K extends CodeShape>(shape: K, options: { letters?
 }
 
 
+const SLOTS: Record<string, string> = { L: LETTERS, N: DIGITS, X: ALPHABET, O: CAPITALS, P: CAPITALS }
+export type MintOptions = { taken?: (code: string) => boolean; random?: Random; at?: Record<number, string> }
+
+export function mintCode(pattern: string, options: MintOptions = {}): string {
+  const random = options.random ?? secureRandom
+  const slots = pattern.replace(/\s/g, '')
+  const shape = parseCode(slots.replace(/N/g, '1').replace(/[LXOP]/g, 'a'))?.shape
+  if (slots.length !== 6 || !shape) throw new Error(`${pattern} is not a six-character pattern.`)
+  for (let attempt = 0; attempt < 1000; attempt++) {
+    const candidate = [...slots].map((slot, index) => options.at?.[index] ?? (SLOTS[slot] ? pick(SLOTS[slot], random) : slot)).join('')
+    if (parseCode(candidate)?.shape === shape && !(shape === 'LLLLNN' ? blockedLLLLNNCode(candidate) : blockedCodeLetters(candidate)) && !options.taken?.(candidate)) return candidate
+  }
+  throw new Error(`No unused ${pattern} code could be drawn.`)
+}
+
+export function backfillCodes<T>(rows: readonly T[], pattern: string, options: Omit<MintOptions, 'at'> & { at?: (row: T) => Record<number, string> | undefined } = {}): [T, string][] {
+  const minted = new Set<string>()
+  return rows.map(row => {
+    const code = mintCode(pattern, { random: options.random, at: options.at?.(row), taken: code => minted.has(code) || !!options.taken?.(code) })
+    minted.add(code)
+    return [row, code]
+  })
+}
+
 export function caseVariantsLLNNNN(code: string): string[] {
   const [first, second] = [code[0], code[1]].map(letter => [...new Set([letter.toUpperCase(), letter.toLowerCase()])])
   return first.flatMap(a => second.map(b => a + b + code.slice(2)))
