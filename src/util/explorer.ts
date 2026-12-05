@@ -18,7 +18,7 @@ export type ExplorerData = {
 type Node = ExplorerNode;
 type Taxonomy = ExplorerTaxonomy;
 type Identifier = ExplorerIdentifier;
-export type ExplorerEntry = { path: string[]; id: string; label: string; kind: string; count: number; href?: string };
+export type ExplorerEntry = { path: string[]; id: string; label: string; kind: string; count: number; href?: string; gap?: true };
 type Entry = ExplorerEntry;
 
 export function createExplorer(data: ExplorerData) {
@@ -56,8 +56,9 @@ export function createExplorer(data: ExplorerData) {
     const target = entry && 'on' in entry && entry.on ? `-${entry.namespace}-${entry.on}` : id;
     return [...nodes.values()].filter(node => node.qualifiedId === target);
   };
-  const lists: Record<string, string> = { shapes: 'Shapes', namespaces: 'Namespaces', taxonomies: 'Taxonomies', identifiers: 'Identifiers' };
+  const lists: Record<string, string> = { namespaces: 'Namespaces', taxonomies: 'Taxonomies', identifiers: 'Identifiers' };
   const shapeName = (name: string) => shapes.find(kind => kind.name === name)?.label ?? name;
+  const plural = (word: string) => word === word.toUpperCase() ? word : word.replace(/([^aeiou])y$/i, '$1ie').replace(/(s|x|ch|sh)$/i, '$1e') + 's';
   const ofShape = (name: string) => [...nodes.values()].filter(node => node.shape === name);
   const scope = (path: string[]) => { const at = path.at(-1); return !at || lists[at] ? data.namespace : at.length === 2 ? at : at.includes(':') ? '' : nodes.get(at)?.namespace ?? ''; };
   const idIn = (id: string, namespace: string) => id.length > 2 && id.slice(1, 3) === namespace ? id.slice(4) : short(id);
@@ -86,8 +87,8 @@ export function createExplorer(data: ExplorerData) {
   function entries(path: string[]): Entry[] {
     const at = path.at(-1);
     if (!at) return [
-      { path: ['shapes'], id: '', label: 'Shapes', kind: '', count: shapes.length },
-      { path: ['namespaces'], id: '', label: 'Namespaces', kind: '', count: namespaces().length },
+      ...shapes.map(kind => ({ path: [`sh:${kind.name}`], id: kind.pattern, label: plural(kind.label), kind: '', count: ofShape(kind.name).length })),
+      { path: ['namespaces'], id: '', label: 'Namespaces', kind: '', count: namespaces().length, gap: true as const },
       { path: ['taxonomies'], id: '', label: 'Taxonomies', kind: '', count: taxonomy.length },
       { path: ['identifiers'], id: '', label: 'Identifiers', kind: '', count: identifiers.length },
       ...recordEntries([], data.collections ?? []),
@@ -96,7 +97,6 @@ export function createExplorer(data: ExplorerData) {
     if (at === 'namespaces') return namespaces().map(namespace => ({
       path: [namespace], id: namespace, label: owner(namespace)?.name ?? namespace, kind: 'Namespace', count: topLevel(namespace).length,
     }));
-    if (at === 'shapes') return shapes.map(kind => ({ path: [`sh:${kind.name}`], id: kind.pattern, label: kind.label, kind: 'Shape', count: ofShape(kind.name).length }));
     if (at === 'taxonomies') return taxonomy.map(entry => ({
       path: [`tx:${entry.tag}`], id: entry.pattern, label: entry.name, kind: shapeName(entry.shape), count: tagged(entry).length,
     }));
@@ -110,13 +110,13 @@ export function createExplorer(data: ExplorerData) {
     return rowsOf(path, (children.get(at) ?? []).flatMap(id => nodes.get(id) ?? []));
   }
 
-  const stepName = (path: string[], depth: number) => { const step = path[depth - 1]; return record(path.slice(0, depth))?.label ?? lists[step] ?? (step.startsWith('sh:') ? shapeName(step.slice(3)) : step.startsWith('tx:') ? step.slice(3) : step.startsWith('id:') ? idIn(step.slice(3), scope(path.slice(0, depth - 1))) : idIn(step, scope(path.slice(0, depth - 1)))); };
+  const stepName = (path: string[], depth: number) => { const step = path[depth - 1]; return record(path.slice(0, depth))?.label ?? lists[step] ?? (step.startsWith('sh:') ? plural(shapeName(step.slice(3))) : step.startsWith('tx:') ? step.slice(3) : step.startsWith('id:') ? idIn(step.slice(3), scope(path.slice(0, depth - 1))) : idIn(step, scope(path.slice(0, depth - 1)))); };
   function title(path: string[]) {
     const at = path.at(-1);
     if (!at) return data.name;
     if (lists[at]) return lists[at];
     if (at.startsWith('rc:')) return record(path)?.label ?? '';
-    if (at.startsWith('sh:')) return `${shapeName(at.slice(3))} · Shape`;
+    if (at.startsWith('sh:')) return plural(shapeName(at.slice(3)));
     if (at.startsWith('tx:')) return `${taxonomy.find(entry => entry.tag === at.slice(3))?.name ?? at.slice(3)} · Taxonomy`;
     if (at.startsWith('id:')) return `${identifiers.find(entry => identifierKey(entry) === at.slice(3))?.name ?? at.slice(3)} · Identifier`;
     if (at.length === 2) return `${owner(at)?.name ?? at} · Namespace`;
@@ -172,7 +172,7 @@ export function mountExplorer(surface: HTMLElement, data: ExplorerData) {
     pathLine.replaceChildren(...[data.name, ...path].map((step, depth) =>
       link(path.slice(0, depth), 'explorer-step', [[`${depth ? stepName(path, depth) : step} /`, '']])), corner);
     const list = entries(path);
-    rows.replaceChildren(...list.map(entry => link(entry.path, 'explorer-row', [
+    rows.replaceChildren(...list.map(entry => link(entry.path, entry.gap ? 'explorer-row explorer-gap' : 'explorer-row', [
       [entry.id.padEnd(8), 'explorer-mono'],
       [entry.label, ''],
       [entry.kind, 'explorer-dim'],
