@@ -11,9 +11,36 @@ export type Resolved = { id: string; shape: CodeShape | null; namespace?: Namesp
 const SHAPES: CodeShape[] = ['LLNNNN', 'NNLLLL', 'LLLLNN', 'LLNNXX', 'XXXXXX']
 const list = <T>(value: unknown): T[] => (Array.isArray(value) ? value : []) as T[]
 
+const SECTIONS = ['shapes', 'namespaces', 'taxonomies', 'ids', 'facts'] as const
+export const patternShape = (pattern: string) => parseCode(pattern.replace(/N/g, '1').replace(/[LXOP]/g, 'a'))?.shape ?? null
+
 export function readDirectory(text: string): Directory {
-  const value = JSON.parse(text) as Partial<Directory>
-  return { shapes: value.shapes ?? {}, namespaces: list(value.namespaces), taxonomies: list(value.taxonomies), parts: list(value.parts), facts: list(value.facts) }
+  if (text.trimStart().startsWith('{')) {
+    const value = JSON.parse(text) as Partial<Directory>
+    return { shapes: value.shapes ?? {}, namespaces: list(value.namespaces), taxonomies: list(value.taxonomies), parts: list(value.parts), facts: list(value.facts) }
+  }
+  const directory: Directory = { shapes: {}, namespaces: [], taxonomies: [], parts: [], facts: [] }
+  let section = ''
+  for (const line of text.split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#'))) {
+    if ((SECTIONS as readonly string[]).includes(line)) { section = line; continue }
+    const [key, ...rest] = line.split(' '), name = rest.join(' ')
+    if (section === 'shapes') directory.shapes![key as CodeShape] = name
+    else if (section === 'namespaces') directory.namespaces.push({ shorthand: key, name })
+    else if (section === 'taxonomies') directory.taxonomies.push({ shorthand: key.replace(/[^a-z]/g, ''), name, shape: patternShape(key)!, pattern: key })
+    else if (section === 'ids') { const [label, path] = name.split(' @ '); directory.parts.push({ id: key, shape: parseCode(key)?.shape!, name: label, path: path ?? null }) }
+    else if (section === 'facts') directory.facts.push(line)
+  }
+  return directory
+}
+
+export function writeDirectory(directory: Directory): string {
+  return [
+    ['shapes', Object.entries(directory.shapes ?? {}).map(([shape, name]) => `${shape} ${name}`)],
+    ['namespaces', directory.namespaces.map(({ shorthand, name }) => `${shorthand} ${name}`)],
+    ['taxonomies', directory.taxonomies.map(({ pattern, name }) => `${pattern.replace(/\s/g, '')} ${name}`)],
+    ['ids', directory.parts.map(({ id, name, path }) => `${id} ${name}${path ? ` @ ${path}` : ''}`)],
+    ['facts', directory.facts],
+  ].filter(([, lines]) => lines.length).map(([section, lines]) => [section, ...lines].join('\n')).join('\n\n') + '\n'
 }
 
 export function directoryHealth(directory: Directory, exists: (path: string) => boolean = () => true): string[] {

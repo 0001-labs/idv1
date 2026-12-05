@@ -29,7 +29,27 @@ const parsed = parseCode(candidate)
 
 ## The idv1 command
 
-A codebase keeps a `.id` file with optional `shapes` names keyed by pattern, namespaces, taxonomies, parts and facts. A shape name is a label, not a taxonomy reservation. Taxonomies declare their own pattern and structural shape.
+A codebase keeps a `.id` file: a section name on its own line, then one entry a line, key first. A shape name is a label, not a taxonomy reservation. A taxonomy is written as its pattern, which carries its pair and its shape; an id's shape is read from the id. `readDirectory` still reads the JSON form; `writeDirectory` writes this one.
+
+```text
+shapes
+LLNNNN User
+
+namespaces
+SH Shop
+
+taxonomies
+coNNXX Component
+NNsvLL Service
+
+ids
+SHop01 Shop @ .
+co12Ca Cart @ src/cart
+02svSt Stripe
+
+facts
+SHop01 rHasPt co12Ca
+```
 
 ```sh
 npx idv1 directory
