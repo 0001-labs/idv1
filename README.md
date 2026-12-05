@@ -29,7 +29,7 @@ const parsed = parseCode(candidate)
 
 ## The idv1 command
 
-A codebase keeps a `.id` file of plain lines, one entry a line, read by the shape of its first word. The first five lines name the shapes in pattern order (`LLNNNN`, `NNLLLL`, `LLLLNN`, `LLNNXX`, `XXXXXX`); a line left as its pattern keeps no name, and a shape name is a label, not a taxonomy reservation. After them, two capitals are a namespace; a six-character pattern holding one lowercase pair is a taxonomy, and carries its shape; three codes with an `r` relation between them are a fact; anything else is an id and its name, with ` @ path` when it lives in a folder. Blank lines and `#` comments are free. `readDirectory` still reads the JSON form; `writeDirectory` writes this one.
+A codebase keeps its vocabulary in a `.id` file of plain lines. The first five name the shapes in pattern order (`LLNNNN`, `NNLLLL`, `LLLLNN`, `LLNNXX`, `XXXXXX`); a line left as its pattern keeps no name, and a shape name is a label, not a taxonomy reservation. After them, two capitals and a name are a namespace, and a six-character pattern holding one lowercase pair and a name is a taxonomy, which carries its shape. Blank lines and `#` comments are free. Codes themselves live with their records, in a column beside the database's own key, never in `.id`.
 
 ```text
 User
@@ -42,22 +42,15 @@ SH Shop
 
 coNNXX Component
 NNsvLL Service
-
-SHop01 Shop @ .
-co12Ca Cart @ src/cart
-02svSt Stripe
-
-SHop01 rHasPt co12Ca
 ```
 
 ```sh
-npx idv1 directory
-npx idv1 status
-npx idv1 health
-npx idv1 resolve co14Ch
+npx idv1 directory        # the vocabulary, and whether it is healthy
+npx idv1 health           # exits 1 with each problem
+npx idv1 resolve co12Ca   # the shape, taxonomy and namespace a code reads as
 ```
 
-The same operations are exported: `readDirectory`, `directoryHealth`, `resolveCode`, `taxonomyOf`, `describeDirectory`, `describeStatus` and `runDirectoryCommand`.
+The same operations are exported: `readDirectory`, `writeDirectory`, `directoryHealth`, `resolveCode`, `taxonomyOf`, `describeDirectory` and `runDirectoryCommand`.
 
 The package ships TypeScript source. Bundlers and `tsx` read it directly. Plain Node 22.18 or later imports `@0001-labs/idv1/register` first, then dynamically imports the package.
 
@@ -68,6 +61,8 @@ Import `createExplorer` and `mountExplorer` from `@0001-labs/idv1/explorer`, and
 Optional `collections` carry source records and lazy `load` functions. Records may link to host details with `href`. The utility contains no application records or network requests. `createExplorer(data)` returns `entries(path)`, `title(path)`, `stepName(path, depth)` and `load(path)`. `mountExplorer(element, data)` renders it and returns a cleanup function. Theme it with `--idv1-explorer-*` CSS variables; the host owns loading and authorization.
 
 ## Upgrading from 1.x
+
+Release 3 keeps `.id` to vocabulary: `Directory` holds shapes, namespaces and taxonomies; `Part`, facts and `idv1 status` are gone, and `idv1 health` names every other line it finds. `readDirectory` still reads the JSON form.
 
 Release 2 changes API names, not code grammar, scan payloads or capacity. Replace semantic shape arguments with patterns, `parseCode(...).kind` with `.shape`, and `codeKind` with `codeShape`. Use `codeCandidate(shape)` and `isCodeOf(shape, value)` in place of per-kind wrappers. Regex constants are pattern-named, such as `LLNNXX_CODE`; `blockedLLLLNNCode` replaces the semantic name of its filter. `.id` part and taxonomy `shape` values use patterns. Keep application words in the optional `shapes` map.
 

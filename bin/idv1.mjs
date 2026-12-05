@@ -12,6 +12,6 @@ if (!existsSync(file)) {
   console.error('No .id file here or above. See https://idv1.0001.dev/docs/annotate')
   process.exit(2)
 }
-const { code, out } = runDirectoryCommand(command, args, readFileSync(file, 'utf8'), path => existsSync(join(dir, path)))
+const { code, out } = runDirectoryCommand(command, args, readFileSync(file, 'utf8'))
 console.log(out)
 process.exit(code)
