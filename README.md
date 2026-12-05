@@ -29,7 +29,7 @@ const parsed = parseCode(candidate)
 
 ## The idv1 command
 
-A codebase keeps its vocabulary in a `.id` file of plain lines. The first five name the shapes in pattern order (`LLNNNN`, `LLNNLL`, `LLLLNN`, `LLLLLL`, `XXXXXX`); a line left as its pattern keeps no name, and a shape name is a label, not a taxonomy reservation. After them, two capitals and a name are a namespace, and a six-character pattern starting with one lowercase pair and a name is a taxonomy, which carries its shape. Blank lines and `#` comments are free. Codes themselves live with their records, in a column beside the database's own key, never in `.id`.
+A codebase keeps its vocabulary in a `.id` file of plain-text entries separated by spaces or line breaks. The first five physical lines name the shapes in pattern order (`LLNNNN`, `LLNNLL`, `LLLLNN`, `LLLLLL`, `XXXXXX`); an entry left as its pattern keeps no name, and a shape name is a label, not a taxonomy reservation. After them, two capitals and a name are a namespace, and a six-character pattern starting with one lowercase pair and a name is a taxonomy, which carries its shape. Two uppercase letters start a namespace; a lowercase pair followed by four pattern letters starts a taxonomy. Names may contain spaces. Namespaces start on line 6. After the five shape lines, whole-line `#` comments and blank lines are ignored. The writer emits one entry per line without blank lines and sorts taxonomies in shape order. Codes themselves live with their records, in a column beside the database's own key, never in `.id`.
 
 ```text
 User
@@ -37,11 +37,9 @@ List
 Product
 Item
 Event
-
 SH Shop
-
-coNNXX Component
-NNsvLL Service
+coLLLL Component
+svXXXX Service
 ```
 
 ```sh

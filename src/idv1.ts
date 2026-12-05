@@ -9,6 +9,7 @@ export type Resolved = { id: string; shape: CodeShape | null; namespace?: Namesp
 const SHAPES: CodeShape[] = ['LLNNNN', 'LLNNLL', 'LLLLNN', 'LLLLLL', 'XXXXXX']
 const NAMESPACE_KEY = /^[A-Z]{2}$/
 const TAXONOMY_KEY = /^[a-z]{2}[NLXOP]{4}$/
+const ENTRY_START = /(?<!\S)(?=[A-Z]{2}\s|[a-z]{2}[NLXOP]{4}\s)/
 const list = <T>(value: unknown): T[] => (Array.isArray(value) ? value : []) as T[]
 export const patternShape = (pattern: string) => pattern.includes('X') ? 'XXXXXX' : parseCode(pattern.replace(/N/g, '1').replace(/[LOP]/g, 'a'))?.shape ?? null
 
@@ -18,7 +19,10 @@ export function readDirectory(text: string): Directory {
     return { shapes: value.shapes ?? {}, namespaces: list(value.namespaces), taxonomies: list(value.taxonomies), unread: [...list<{ id: string }>(value.parts).map(part => part.id), ...list<string>(value.facts)] }
   }
   const directory: Directory = { shapes: {}, namespaces: [], taxonomies: [], unread: [] }
-  text.split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#')).forEach((line, index) => {
+  const lines = text.split(/\r?\n/)
+  const shapes = lines.slice(0, SHAPES.length).map(line => line.trim())
+  const entries = lines.slice(SHAPES.length).filter(line => !line.trimStart().startsWith('#')).join('\n').split(ENTRY_START).flatMap(section => section.split('\n')).map(line => line.trim()).filter(Boolean)
+  ;[...shapes, ...entries].forEach((line, index) => {
     const [key, ...rest] = line.split(' '), name = rest.join(' ')
     if (index < SHAPES.length) { if (line !== SHAPES[index]) directory.shapes[SHAPES[index]] = line }
     else if (NAMESPACE_KEY.test(key)) directory.namespaces.push({ shorthand: key, name })
@@ -32,8 +36,8 @@ export function writeDirectory(directory: Directory): string {
   return [
     SHAPES.map(shape => directory.shapes[shape] ?? shape),
     directory.namespaces.map(({ shorthand, name }) => `${shorthand} ${name}`),
-    directory.taxonomies.map(({ pattern, name }) => `${pattern.replace(/\s/g, '')} ${name}`),
-  ].filter(lines => lines.length).map(lines => lines.join('\n')).join('\n\n') + '\n'
+    [...directory.taxonomies].sort((a, b) => SHAPES.indexOf(a.shape) - SHAPES.indexOf(b.shape)).map(({ pattern, name }) => `${pattern.replace(/\s/g, '')} ${name}`),
+  ].flat().join('\n') + '\n'
 }
 
 export function directoryHealth(directory: Directory): string[] {
