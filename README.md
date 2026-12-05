@@ -29,7 +29,7 @@ const parsed = parseCode(candidate)
 
 ## The idv1 command
 
-A codebase keeps its vocabulary in a `.id` file of plain-text entries separated by spaces or line breaks. The first five physical lines name the shapes in pattern order (`LLNNNN`, `LLNNLL`, `LLLLNN`, `LLLLLL`, `XXXXXX`); an entry left as its pattern keeps no name, and a shape name is a label, not a taxonomy reservation. After them, two capitals and a name are a namespace, and a six-character pattern starting with one lowercase pair and a name is a taxonomy, which carries its shape. Two uppercase letters start a namespace; a lowercase pair followed by four pattern letters starts a taxonomy. Names may contain spaces. Namespaces start on line 6. After the five shape lines, whole-line `#` comments and blank lines are ignored. The writer emits one entry per line without blank lines and sorts taxonomies in shape order. Codes themselves live with their records, in a column beside the database's own key, never in `.id`.
+A codebase keeps its vocabulary in a `.id` file of plain-text entries separated by spaces or line breaks. The first five physical lines name the shapes in pattern order (`LLNNNN`, `LLNNLL`, `LLLLNN`, `LLLLLL`, `XXXXXX`); an entry left as its pattern keeps no name, and a shape name is a label, not a taxonomy reservation. After them, two capitals and a name are a namespace, and a six-character pattern starting with one lowercase pair and a name is a taxonomy, which carries its shape. Two uppercase letters start a namespace; a lowercase pair followed by four pattern letters starts a taxonomy. Names may contain spaces. Namespaces start on line 6. After the five shape lines, whole-line `#` comments and blank lines are ignored. The writer emits one entry per line without blank lines and sorts taxonomies in shape order. Static allocations live in the owning namespace’s `.id`, as `AB coAbCd = button`. `Directory.allocations` stores namespace, code and stable key. Subfolders inherit the nearest `.id`; paths are lookup keys, never inputs to minting. Keep a key stable when moving its implementation. Database rows may keep codes in their own columns.
 
 ```text
 User
@@ -43,11 +43,14 @@ svXXXX Service
 ```
 
 ```sh
+npx idv1 allocate AB button coLLLL
 npx idv1 directory        # the vocabulary, and whether it is healthy
 npx idv1 health           # exits 1 with each problem
 npx idv1 resolve co12Ca   # the shape, taxonomy and namespace a code reads as
 npx idv1 hardcoded src    # exits 1 with each quoted "NS code" written into source
 ```
+
+The allocation command locks the file, reads existing claims, and atomically replaces it. Repeating a namespace/key returns its original code. Claims are unique within a namespace; separate namespaces may reuse a code. A failed process may leave a lock directory: check that its process has stopped before removing it. All writers must use this command for new claims. Existing vocabulary and identifier entries keep their syntax.
 
 The same operations are exported: `readDirectory`, `writeDirectory`, `directoryHealth`, `resolveCode`, `taxonomyOf`, `describeDirectory`, `runDirectoryCommand` and `hardcodedCodes`. `recordHealth(directory, records, released)` checks an app's coded records against its `.id`: each code parses, fits its taxonomy pattern, sits in a declared namespace and is unique, and a record's code matches the one it was released with. Run both before every release, so codes are read from records and never typed into code. To give database rows codes, store each in a column beside the row's own key: `mintCode(pattern, { taken })` draws an unused code for a shape or taxonomy pattern (`XXerXX`, `doNNXX`; `at` fixes characters such as an operation pair), and `backfillCodes(rows, pattern, { taken })` codes the rows kept before the column existed.
 

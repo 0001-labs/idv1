@@ -1,0 +1,37 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import '../register.mjs'
+const { readDirectory, writeDirectory, directoryHealth } = await import('../src/idv1.ts')
+const cli = fileURLToPath(new URL('./idv1.mjs', import.meta.url))
+const run = (cwd, ...args) => new Promise((resolve, reject) => {
+  const child = spawn(process.execPath, [cli, ...args], { cwd })
+  let output = '', error = ''
+  child.stdout.on('data', value => output += value)
+  child.stderr.on('data', value => error += value)
+  child.on('error', reject)
+  child.on('exit', code => code ? reject(new Error(error)) : resolve(output.trim()))
+})
+test('allocations round trip and are unique within each namespace', () => {
+  const directory = readDirectory('LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nAB First\nCD Second\ncoLLLL Component\nAB coAbCd = button\nCD coAbCd = button\n')
+  assert.deepEqual(directoryHealth(directory), [])
+  assert.deepEqual(readDirectory(writeDirectory(directory)), directory)
+  directory.allocations.push({ ...directory.allocations[0], key: 'other' })
+  assert.ok(directoryHealth(directory).some(error => error.includes('already belongs')))
+})
+test('parallel processes preserve claims and repeated keys', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'idv1-'))
+  try {
+    await writeFile(join(root, '.id'), 'LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nAB First\ncoLLLL Component\nAB coAbCd = preserved\n')
+    await Promise.all(Array.from({ length: 12 }, (_, index) => run(root, 'allocate', 'AB', `key-${index % 6}`, 'coLLLL')))
+    const directory = readDirectory(await readFile(join(root, '.id'), 'utf8'))
+    assert.equal(directory.allocations.length, 7)
+    assert.equal(directory.allocations[0].code, 'coAbCd')
+    assert.deepEqual(directoryHealth(directory), [])
+    assert.equal(await run(root, 'health'), 'healthy')
+  } finally { await rm(root, { recursive: true, force: true }) }
+})

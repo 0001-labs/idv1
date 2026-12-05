@@ -23,6 +23,10 @@ if (!existsSync(file)) {
   console.error('No .id file here or above. See https://idv1.0001.dev/docs/annotate')
   process.exit(2)
 }
+if (command === 'allocate') {
+  try { const { allocate } = await import('./allocate.mjs'); console.log(JSON.stringify(await allocate(file, ...args))); process.exit(0) }
+  catch (error) { console.error(error.message); process.exit(1) }
+}
 const { code, out } = runDirectoryCommand(command, args, readFileSync(file, 'utf8'))
 console.log(out)
 process.exit(code)

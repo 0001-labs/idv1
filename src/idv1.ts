@@ -4,7 +4,8 @@ import { taxonomyHealth, taxonomyOf, type Taxonomy } from './taxonomy'
 
 export type ShapeNames = Partial<Record<CodeShape, string>>
 export type Identifier = { namespace: string; code: string; on: string; name: string }
-export type Directory = { shapes: ShapeNames; namespaces: Namespace[]; taxonomies: Taxonomy[]; identifiers?: Identifier[]; unread?: string[] }
+export type Allocation = { namespace: string; code: string; key: string }
+export type Directory = { shapes: ShapeNames; namespaces: Namespace[]; taxonomies: Taxonomy[]; allocations?: Allocation[]; identifiers?: Identifier[]; unread?: string[] }
 export type Resolved = { id: string; shape: CodeShape | null; namespace?: Namespace; taxonomy?: Taxonomy }
 
 const SHAPES: CodeShape[] = ['LLNNNN', 'LLNNLL', 'LLLLNN', 'LLLLLL', 'XXXXXX']
@@ -18,9 +19,9 @@ export const patternShape = (pattern: string) => pattern.includes('X') ? 'XXXXXX
 export function readDirectory(text: string): Directory {
   if (text.trimStart().startsWith('{')) {
     const value = JSON.parse(text) as Partial<Directory> & { parts?: { id: string }[]; facts?: string[] }
-    return { shapes: value.shapes ?? {}, namespaces: list(value.namespaces), taxonomies: list(value.taxonomies), identifiers: list(value.identifiers), unread: [...list<{ id: string }>(value.parts).map(part => part.id), ...list<string>(value.facts)] }
+    return { shapes: value.shapes ?? {}, namespaces: list(value.namespaces), taxonomies: list(value.taxonomies), allocations: list(value.allocations), identifiers: list(value.identifiers), unread: [...list<{ id: string }>(value.parts).map(part => part.id), ...list<string>(value.facts)] }
   }
-  const directory: Directory = { shapes: {}, namespaces: [], taxonomies: [], identifiers: [], unread: [] }
+  const directory: Directory = { shapes: {}, namespaces: [], taxonomies: [], allocations: [], identifiers: [], unread: [] }
   const lines = text.split(/\r?\n/)
   const shapes = lines.slice(0, SHAPES.length).map(line => line.trim())
   const entries = lines.slice(SHAPES.length).filter(line => !line.trimStart().startsWith('#')).join('\n').split(ENTRY_START).flatMap(section => section.split('\n')).map(line => line.trim()).filter(Boolean)
@@ -28,6 +29,7 @@ export function readDirectory(text: string): Directory {
     const [key, ...rest] = line.split(' '), name = rest.join(' ')
     if (index < SHAPES.length) { if (line !== SHAPES[index]) directory.shapes[SHAPES[index]] = line }
     else if (NAMESPACE_KEY.test(key) && IDENTIFIER.test(name)) { const [, code, on, label] = IDENTIFIER.exec(name)!; directory.identifiers!.push({ namespace: key, code, on, name: label }) }
+    else if (NAMESPACE_KEY.test(key) && /^[A-Za-z0-9]{6} = .+$/.test(name)) { const [code, , ...parts] = rest; directory.allocations!.push({ namespace: key, code, key: parts.join(' ') }) }
     else if (NAMESPACE_KEY.test(key)) directory.namespaces.push({ shorthand: key, name })
     else if (TAXONOMY_KEY.test(key)) directory.taxonomies.push({ shorthand: key.replace(/[^a-z]/g, ''), name, shape: patternShape(key)!, pattern: key })
     else directory.unread!.push(line)
@@ -40,6 +42,7 @@ export function writeDirectory(directory: Directory): string {
     SHAPES.map(shape => directory.shapes[shape] ?? shape),
     directory.namespaces.map(({ shorthand, name }) => `${shorthand} ${name}`),
     [...directory.taxonomies].sort((a, b) => SHAPES.indexOf(a.shape) - SHAPES.indexOf(b.shape)).map(({ pattern, name }) => `${pattern.replace(/\s/g, '')} ${name}`),
+    (directory.allocations ?? []).map(({ namespace, code, key }) => `${namespace} ${code} = ${key}`),
     (directory.identifiers ?? []).map(({ namespace, code, on, name }) => `${namespace} ${code}-${on} ${name}`),
   ].flat().join('\n') + '\n'
 }
@@ -56,7 +59,11 @@ export function directoryHealth(directory: Directory): string[] {
     if (!directory.namespaces.some(entry => entry.shorthand === namespace)) problems.push(`Identifier ${namespacedCode(namespace, code)} names namespace ${namespace}, which is not declared`)
     if (!parseCode(code) || !parseCode(on) || code === on) problems.push(`Identifier ${namespacedCode(namespace, code)} must join two different codes`)
   }
-  for (const line of directory.unread ?? []) problems.push(`Not vocabulary: ${line} (codes and links live with their records)`)
+  problems.push(...recordHealth(directory, (directory.allocations ?? []).map(entry => ({ ...entry }))))
+  seen((directory.allocations ?? []).map(entry => `${entry.namespace} ${entry.key}`), 'Allocation key')
+  for (const entry of directory.allocations ?? []) if (!entry.key.trim() || /[\r\n]/.test(entry.key)) problems.push('Allocation key must be a nonempty single line')
+  seen([...(directory.allocations ?? []), ...(directory.identifiers ?? [])].map(entry => namespacedCode(entry.namespace, entry.code)), 'Claim')
+  for (const line of directory.unread ?? []) problems.push(`Unknown .id entry: ${line}`)
   return problems
 }
 
