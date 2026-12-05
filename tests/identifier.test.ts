@@ -5,7 +5,7 @@ import {
   parseCode, projectCodeCandidate, secureRandom, type AccountId, type CodeKind, type EventId, type Id, type ProjectId,
 } from '../src/identifier'
 import { blockedCodeLetters, blockedProjectCode } from '../src/words'
-import { ID_SPACE } from '../src/capacity'
+import { ID_CAPACITY } from '../src/capacity'
 
 const kinds = ['account', 'list', 'project', 'item', 'event'] as const
 const fixtures = {
@@ -47,7 +47,7 @@ test('every letter/digit position family belongs to exactly one shape', () => {
     const letters = [...value].filter(character => character === 'a').length
     counted[parsed!.kind] += 52 ** letters * 10 ** (6 - letters)
   }
-  expect(counted).toEqual({ account: ID_SPACE.accounts, list: ID_SPACE.lists, project: ID_SPACE.projects, item: ID_SPACE.items, event: ID_SPACE.events })
+  expect(counted).toEqual({ account: ID_CAPACITY.accounts, list: ID_CAPACITY.lists, project: ID_CAPACITY.projects, item: ID_CAPACITY.items, event: ID_CAPACITY.events })
 })
 
 test('invalid boundaries never become fallback Events', () => {
