@@ -6,11 +6,11 @@ export type ShapeNames = Partial<Record<CodeShape, string>>
 export type Directory = { shapes: ShapeNames; namespaces: Namespace[]; taxonomies: Taxonomy[]; unread?: string[] }
 export type Resolved = { id: string; shape: CodeShape | null; namespace?: Namespace; taxonomy?: Taxonomy }
 
-const SHAPES: CodeShape[] = ['LLNNNN', 'NNLLLL', 'LLLLNN', 'LLNNXX', 'XXXXXX']
+const SHAPES: CodeShape[] = ['LLNNNN', 'LLNNLL', 'LLLLNN', 'LLLLLL', 'XXXXXX']
 const NAMESPACE_KEY = /^[A-Z]{2}$/
-const TAXONOMY_KEY = /^(?=[NLXOP]*[a-z]{2}[NLXOP]*$).{6}$/
+const TAXONOMY_KEY = /^[a-z]{2}[NLXOP]{4}$/
 const list = <T>(value: unknown): T[] => (Array.isArray(value) ? value : []) as T[]
-export const patternShape = (pattern: string) => parseCode(pattern.replace(/N/g, '1').replace(/[LXOP]/g, 'a'))?.shape ?? null
+export const patternShape = (pattern: string) => pattern.includes('X') ? 'XXXXXX' : parseCode(pattern.replace(/N/g, '1').replace(/[LOP]/g, 'a'))?.shape ?? null
 
 export function readDirectory(text: string): Directory {
   if (text.trimStart().startsWith('{')) {

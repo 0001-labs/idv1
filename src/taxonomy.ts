@@ -4,10 +4,7 @@ export type Taxonomy = { shorthand: string; name: string; shape: CodeShape; patt
 
 export function taxonomyOf(directory: { taxonomies: Taxonomy[] }, id: string): Taxonomy | undefined {
   const shape = parseCode(id)?.shape
-  return directory.taxonomies.find(taxonomy => {
-    const at = taxonomy.pattern.replace(/\s/g, '').indexOf(taxonomy.shorthand)
-    return taxonomy.shape === shape && at >= 0 && id.slice(at, at + 2) === taxonomy.shorthand
-  })
+  return directory.taxonomies.find(taxonomy => taxonomy.shape === shape && taxonomy.pattern.startsWith(taxonomy.shorthand) && id.startsWith(taxonomy.shorthand))
 }
 
 export function taxonomyHealth(taxonomies: Taxonomy[]): string[] {
@@ -17,7 +14,7 @@ export function taxonomyHealth(taxonomies: Taxonomy[]): string[] {
     if (!name) problems.push(`Taxonomy ${shorthand} has no name`)
     if (!Object.keys(CODE_PATTERN).includes(shape)) problems.push(`Taxonomy ${shorthand} has no shape`)
     const compact = String(pattern ?? '').replace(/\s/g, '')
-    if (compact.length !== 6 || !compact.includes(shorthand)) problems.push(`Taxonomy ${shorthand} has no six-character pattern holding ${shorthand}`)
+    if (compact.length !== 6 || !compact.startsWith(shorthand)) problems.push(`Taxonomy ${shorthand} has no six-character pattern starting with ${shorthand}`)
   }
   return problems
 }

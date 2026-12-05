@@ -4,11 +4,11 @@
 
 Ezo list: [`35nuCA`](https://ezo.gs/35nuCA) (IDv1), where this project's documentation lives.
 
-The five-shape identifier library: `LLNNNN`, `NNLLLL`, `LLLLNN`, `LLNNXX` with a nonnumeric final pair, and `XXXXXX` as the remaining exact six ASCII base62 strings. Applications choose words in `.id`’s optional `shapes` map; names do not reserve taxonomies. `directory.ts` assembles the API from `identifier.ts`, `namespace.ts`, `taxonomy.ts`, the `.id` model in `idv1.ts`, and the capacity, blocked-word and scan utilities. `parseCode` owns classification and branding; generators, junctions and scans use it. `util/explorer.ts` owns the reusable graph explorer and browser mount. Hosts supply records, lazy source collections, authentication and theme variables. Public MIT source on GitHub and npm: no personal identifiers or product addresses in library code. The public specification owns the code design; README covers usage. App wire formats remain separate.
+The five-shape identifier library: `LLNNNN`, `LLNNLL`, `LLLLNN`, `LLLLLL`, and `XXXXXX` as the remaining exact six ASCII base62 strings. Applications choose words in `.id`’s optional `shapes` map; names do not reserve taxonomies. `directory.ts` assembles the API from `identifier.ts`, `namespace.ts`, `taxonomy.ts`, the `.id` model in `idv1.ts`, and the capacity, blocked-word and scan utilities. `parseCode` owns classification and branding; generators, junctions and scans use it. `util/explorer.ts` owns the reusable graph explorer and browser mount. Hosts supply records, lazy source collections, authentication and theme variables. Public MIT source on GitHub and npm: no personal identifiers or product addresses in library code. The public specification owns the code design; README covers usage. App wire formats remain separate.
 
 `idv1.ts` reads and writes a codebase's `.id` vocabulary (shapes, namespaces, taxonomies; codes live in their records' columns) and backs the `idv1` command (`bin/idv1.mjs`: directory, health, resolve). The package ships TypeScript source, and Node refuses to strip types under `node_modules`, so `register.mjs` (exported as `@0001-labs/idv1/register`) installs in-thread hooks that strip the package's own types; the bin and plain Node consumers such as System's `system` command import it first. Test the command from a packed install (`pnpm pack`, then `npm i` the tarball in a temporary folder), not only from the repo.
 
-Release 2 names shapes by pattern. See README for migration from 1.x. Sync 1 copies and dependency pins move only when a consumer explicitly upgrades.
+Release 4 puts taxonomy first and keeps namespace external. See README for migration. Sync 1 copies and dependency pins move only when a consumer explicitly upgrades.
 
 ## System parts
 

@@ -7,29 +7,29 @@ npm install @0001-labs/idv1
 ```
 
 ```ts
-import { codeCandidate, parseCode, type LLNNXXId } from '@0001-labs/idv1'
+import { codeCandidate, parseCode, type LLLLLLId } from '@0001-labs/idv1'
 
-const candidate: LLNNXXId = codeCandidate('LLNNXX')
+const candidate: LLLLLLId = codeCandidate('LLLLLL')
 const parsed = parseCode(candidate)
 ```
 
-`parseCode(unknown)` returns `{ shape, id }` with a shape-branded ID, or `null`. `codeShape` and `isCodeOf(shape, value)` use the same parser. The types are `LLNNNNId`, `NNLLLLId`, `LLLLNNId`, `LLNNXXId` and `XXXXXXId`, also available as `Id<Shape>`. Validation establishes syntax, not an assigned record.
+`parseCode(unknown)` returns `{ shape, id }` with a shape-branded ID, or `null`. `codeShape` and `isCodeOf(shape, value)` use the same parser. The types are `LLNNNNId`, `LLNNLLId`, `LLLLNNId`, `LLLLLLId` and `XXXXXXId`, also available as `Id<Shape>`. Validation establishes syntax, not an assigned record.
 
 | Shape | Structure |
 | --- | --- |
 | `LLNNNN` | Two ASCII letters, four digits |
-| `NNLLLL` | Two digits, four ASCII letters |
+| `LLNNLL` | Two letters, two digits, two letters |
 | `LLLLNN` | Four ASCII letters, two digits |
-| `LLNNXX` | Two letters, two digits, two letters or digits; the final pair contains at least one letter |
+| `LLLLLL` | Six ASCII letters |
 | `XXXXXX` | Every remaining exact six-character ASCII base62 string |
 
-`codeCandidate(shape)` draws with Web Crypto. `LLNNNN` and `LLLLNN` accept an optional exact two-letter prefix, preserving case. Candidates obey word filters; `LLLLNN` also excludes blocked digit pairs. A bounded draw fails after 1,000 attempts. An injected `random` must return finite numbers in `[0, 1)`. Claim a candidate in its namespace and store it beside the record’s UUID. A code is a short handle; its pool can reset and reissue codes.
+`codeCandidate(shape)` draws with Web Crypto. All shapes accept an optional exact two-letter prefix, preserving case. Candidates obey word filters; `LLLLNN` also excludes blocked digit pairs. A bounded draw fails after 1,000 attempts. An injected `random` must return finite numbers in `[0, 1)`. Claim a candidate in its namespace and store it beside the record’s UUID. A code is a short handle; its pool can reset and reissue codes.
 
 `ID_CAPACITY` is keyed by the same patterns and counts structural capacity before generation filters. `TOTAL_ID_CAPACITY` is their sum. Scan encoding keeps its checksum and payload format; `parseCode` reads the shape of a branded scan result. `isScanIdOf(shape, value)` checks one shape.
 
 ## The idv1 command
 
-A codebase keeps its vocabulary in a `.id` file of plain lines. The first five name the shapes in pattern order (`LLNNNN`, `NNLLLL`, `LLLLNN`, `LLNNXX`, `XXXXXX`); a line left as its pattern keeps no name, and a shape name is a label, not a taxonomy reservation. After them, two capitals and a name are a namespace, and a six-character pattern holding one lowercase pair and a name is a taxonomy, which carries its shape. Blank lines and `#` comments are free. Codes themselves live with their records, in a column beside the database's own key, never in `.id`.
+A codebase keeps its vocabulary in a `.id` file of plain lines. The first five name the shapes in pattern order (`LLNNNN`, `LLNNLL`, `LLLLNN`, `LLLLLL`, `XXXXXX`); a line left as its pattern keeps no name, and a shape name is a label, not a taxonomy reservation. After them, two capitals and a name are a namespace, and a six-character pattern starting with one lowercase pair and a name is a taxonomy, which carries its shape. Blank lines and `#` comments are free. Codes themselves live with their records, in a column beside the database's own key, never in `.id`.
 
 ```text
 User
@@ -65,8 +65,12 @@ Optional `collections` carry source records and lazy `load` functions. Records m
 
 Release 3 keeps `.id` to vocabulary: `Directory` holds shapes, namespaces and taxonomies; `Part`, facts and `idv1 status` are gone, and `idv1 health` names every other line it finds. `readDirectory` still reads the JSON form.
 
-Release 2 changes API names, not code grammar, scan payloads or capacity. Replace semantic shape arguments with patterns, `parseCode(...).kind` with `.shape`, and `codeKind` with `codeShape`. Use `codeCandidate(shape)` and `isCodeOf(shape, value)` in place of per-kind wrappers. Regex constants are pattern-named, such as `LLNNXX_CODE`; `blockedLLLLNNCode` replaces the semantic name of its filter. `.id` part and taxonomy `shape` values use patterns. Keep application words in the optional `shapes` map.
+Release 2 changes API names, not code grammar, scan payloads or capacity. Replace semantic shape arguments with patterns, `parseCode(...).kind` with `.shape`, and `codeKind` with `codeShape`. Use `codeCandidate(shape)` and `isCodeOf(shape, value)` in place of per-kind wrappers. Regex constants are pattern-named, such as `LLLLLL_CODE`; `blockedLLLLNNCode` replaces the semantic name of its filter. `.id` part and taxonomy `shape` values use patterns. Keep application words in the optional `shapes` map.
 
 ## Documentation
 
 The [specification](https://idv1.0001.dev/docs/spec) owns the code design. [MIT license](LICENSE).
+
+## Release 4
+
+The five masks are `LLNNNN`, `LLNNLL`, `LLLLNN`, `LLLLLL` and the remaining `XXXXXX` codes. Taxonomy always starts at position zero. Namespace is external context, never inferred from letters inside a code. Upgrading requires reminting affected records and their references; existing applications stay on their pinned release until migrated. Total structural capacity remains 62⁶; a pool can reset and reissue short handles when exhausted. Keep durable record keys and allocation context separate from those handles.
