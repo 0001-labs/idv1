@@ -1,6 +1,6 @@
 # IDv1
 
-An ID system for short, memorable IDs that are easy to keep unique.
+Six-character IDs for agents: five shapes, taxonomy and namespaces, and a command that reads a codebase's `.id` file.
 
 ```sh
 npm install @0001-labs/idv1
@@ -15,9 +15,22 @@ const parsed = parseCode(candidate)
 
 `parseCode(unknown)` returns a discriminated `{ kind, id }` with a shape-branded TypeScript `Id`, or `null`. `codeKind` and the `isCodeOf`/shape predicates use that parser. Validation establishes syntax, not an assigned record. `AccountId`, `ListId`, `ProjectId`, `ItemId` and `EventId` are distinct types.
 
-`codeCandidate(kind)` draws with Web Crypto and returns the corresponding branded ID. All generators use mixed-case ASCII letters. Account and Project accept an optional exact two-letter prefix, preserving case: `codeCandidate('project', { letters: 'AR' })`. Candidates obey word filters; Project also excludes blocked digit pairs. A bounded draw fails after 1,000 attempts. An injected `random` must return finite numbers in `[0, 1)`. These are candidate generators, not allocators: use a unique constraint or a transaction to claim a candidate in your app.
+`codeCandidate(kind)` draws with Web Crypto and returns the corresponding branded ID. All generators use mixed-case ASCII letters. Account and Project accept an optional exact two-letter prefix, preserving case: `codeCandidate('project', { letters: 'AR' })`. Candidates obey word filters; Project also excludes blocked digit pairs. A bounded draw fails after 1,000 attempts. An injected `random` must return finite numbers in `[0, 1)`. These are candidate generators, not allocators: claim a candidate in its namespace and store it next to the record's UUID. A code is a short handle for agents, not a permanent identity; when a pool runs out it resets and its codes are issued again.
 
 `ID_SPACE` counts the five structural pools before generation filters; `TOTAL_ID_SPACE` is their sum. Event is part of the main API, without a separate expanded classifier. Scan encoding retains its checksum and payload format, accepts exactly the same six-character IDs, and all scanner paths support all five shapes. Scan results are branded IDs; use `parseCode` to read their kind.
+
+## The idv1 command
+
+A codebase that uses IDv1 keeps one `.id` file at its root: its namespaces and taxonomies, each with its shorthand and real name, then its parts and the facts between them ([format](https://idv1.0001.dev/docs/annotate)). The `idv1` command reads it from any folder below:
+
+```sh
+npx idv1 architecture        # namespaces, taxonomies, the parts as a tree, the facts
+npx idv1 status              # counts by shape and taxonomy, and whether it is healthy
+npx idv1 health              # every broken rule; exits 1 so it can run in a build
+npx idv1 resolve co14Ch      # one id, a -SH- qualified id or a junction, with its facts
+```
+
+It runs on Node 22.18 or later. The same functions are exported for apps: `readArchitecture`, `architectureHealth`, `resolveCode`, `taxonomyOf`, `describeArchitecture`, `describeStatus` and `runArchitectureCommand`.
 
 ## Upgrading from 0.3.x to Release 1
 

@@ -1,13 +1,17 @@
 {
   "name": "@0001-labs/idv1",
   "version": "1.0.0",
-  "description": "An ID system for short, memorable IDs that are easy to keep unique.",
+  "description": "Six-character IDs for agents: five shapes, taxonomy and namespaces, and a CLI that reads a codebase's .id file.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/0001-labs/idv1.git"
   },
+  "bin": {
+    "idv1": "./bin/idv1.mjs"
+  },
   "files": [
+    "bin/",
     "src/",
     "README.md",
     "LICENSE"
@@ -15,6 +19,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
   },
   "scripts": {
     "check": "vp exec tsc --noEmit",
