@@ -1,7 +1,7 @@
 export * from './identifier'
 export type { Namespace } from './namespace'
 export { taxonomyOf, type Taxonomy } from './taxonomy'
-export * from './space'
+export * from './capacity'
 export * from './junction'
 export * from './words'
 export * from './scanCode'

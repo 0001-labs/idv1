@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test'
-import { ID_SPACE, TOTAL_ID_SPACE, idUsage } from '../src/space'
+import { ID_SPACE, TOTAL_ID_SPACE, idUsage } from '../src/capacity'
 
 test('the five structural spaces exactly partition all six-character base62 IDs', () => {
   expect(ID_SPACE).toEqual({ accounts: 27_040_000, lists: 731_161_600, projects: 731_161_600, items: 1_012_377_600, events: 54_298_494_784 })
