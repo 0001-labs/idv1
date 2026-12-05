@@ -2,9 +2,9 @@ import { CODE_PATTERN, parseCode, type CodeKind } from './identifier'
 
 export type Taxonomy = { shorthand: string; name: string; shape: CodeKind; pattern: string }
 
-export function taxonomyOf(architecture: { taxonomies: Taxonomy[] }, id: string): Taxonomy | undefined {
+export function taxonomyOf(directory: { taxonomies: Taxonomy[] }, id: string): Taxonomy | undefined {
   const shape = parseCode(id)?.kind
-  return architecture.taxonomies.find(taxonomy => {
+  return directory.taxonomies.find(taxonomy => {
     const at = taxonomy.pattern.replace(/\s/g, '').indexOf(taxonomy.shorthand)
     return taxonomy.shape === shape && at >= 0 && id.slice(at, at + 2) === taxonomy.shorthand
   })

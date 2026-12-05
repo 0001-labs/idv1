@@ -24,13 +24,13 @@ const parsed = parseCode(candidate)
 A codebase that uses IDv1 keeps one `.id` file at its root: its namespaces and taxonomies, each with its shorthand and real name, then its parts and the facts between them ([format](https://idv1.0001.dev/docs/annotate)). The `idv1` command reads it from any folder below:
 
 ```sh
-npx idv1 architecture        # namespaces, taxonomies, the parts as a tree, the facts
+npx idv1 directory        # namespaces, taxonomies, the parts as a tree, the facts
 npx idv1 status              # counts by shape and taxonomy, and whether it is healthy
 npx idv1 health              # every broken rule; exits 1 so it can run in a build
 npx idv1 resolve co14Ch      # one id, a -SH- qualified id or a junction, with its facts
 ```
 
-It runs on Node 22.18 or later. The same functions are exported for apps: `readArchitecture`, `architectureHealth`, `resolveCode`, `taxonomyOf`, `describeArchitecture`, `describeStatus` and `runArchitectureCommand`.
+It runs on Node 22.18 or later. The same functions are exported for apps: `readDirectory`, `directoryHealth`, `resolveCode`, `taxonomyOf`, `describeDirectory`, `describeStatus` and `runDirectoryCommand`.
 
 The package ships TypeScript source. Bundlers and `tsx` read it as is; for a plain Node script, import `@0001-labs/idv1/register` first, then load the code that imports the package with `await import()`.
 
