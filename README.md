@@ -75,4 +75,6 @@ The five masks are `LLNNNN`, `LLNNLL`, `LLLLNN`, `LLLLLL` and the remaining `XXX
 
 `overviewHtml({ directory, records, namespaceIds })` from `@0001-labs/idv1/overview` renders separate Shapes, Taxonomies and Namespaces tables. Import `@0001-labs/idv1/overview.css` for the base layout; hosts supply theme variables. Namespace labels contain no dashes. Capacities come from the package; record counts come from the supplied catalogue.
 
+Identifiers follow the taxonomies, one per line: namespace, the identifier joined to the code it names, then its name, as in `SY Cc1001-ha1001 Claude Code`. `Directory.identifiers` holds them, `writeDirectory` writes them and `directoryHealth` checks that each names a declared namespace and joins two different codes.
+
 A namespaced code is written `SY coAbCd`: namespace, one space, code, never dashes. `namespacedCode` writes it, `splitNamespaced` reads it, and `dashedNamespaces(files)` finds the old dashed form so a check can refuse it. Explorer node IDs, `resolveCode`, `recordHealth` and `hardcodedCodes` all use this form.
