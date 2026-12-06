@@ -108,11 +108,16 @@ export function codeCandidate<K extends CodeShape>(shape: K, options: { letters?
 
 export type MintOptions = { taken?: (code: string) => boolean; random?: Random; at?: Record<number, string>; reserved?: readonly string[] }
 
-export function mintCode(pattern: string, options: MintOptions = {}): string {
-  const random = options.random ?? secureRandom
+function slotsOf(pattern: string) {
   const slots = pattern.replace(/\s/g, '')
   const shape = slots.includes('X') ? 'XXXXXX' : parseCode(slots.replace(/N/g, '1').replace(/[LOP]/g, 'a'))?.shape
   if (slots.length !== 6 || !shape) throw new Error(`${pattern} is not a six-character pattern.`)
+  return { slots, shape }
+}
+
+export function mintCode(pattern: string, options: MintOptions = {}): string {
+  const random = options.random ?? secureRandom
+  const { slots, shape } = slotsOf(pattern)
   const reserved = reservedPairs(options.reserved, [0, 1].map(index => options.at?.[index] ?? (SLOTS[slots[index]] ? '' : slots[index])).join(''))
   for (let attempt = 0; attempt < 1000; attempt++) {
     const candidate = [...slots].map((slot, index) => options.at?.[index] ?? (SLOTS[slot] ? pick(SLOTS[slot], random) : slot)).join('')
@@ -128,6 +133,32 @@ export function backfillCodes<T>(rows: readonly T[], pattern: string, options: O
     minted.add(code)
     return [row, code]
   })
+}
+
+export type ClaimOptions = Omit<MintOptions, 'taken'> & { taken: (code: string, key: string) => boolean | Promise<boolean> }
+
+export async function claimCode(pattern: string, { taken, ...options }: ClaimOptions): Promise<string> {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const code = mintCode(pattern, options)
+    if (!await taken(code, foldCode(code))) return code
+  }
+  throw new PoolFull(pattern)
+}
+
+const SLOT_SOURCE: Record<string, string> = { L: '[A-Za-z]', N: '[0-9]', X: '[A-Za-z0-9]', O: '[A-Z]', P: '[A-Z]' }
+
+export function patternSource(pattern: string): string {
+  const { slots } = slotsOf(pattern)
+  if (!ANY_CODE.test(slots.replace(/[LNOPX]/g, 'a'))) throw new Error(`${pattern} is not a six-character pattern.`)
+  const runs: [string, number][] = []
+  for (const part of [...slots].map(slot => SLOT_SOURCE[slot] ?? slot)) {
+    if (runs.at(-1)?.[0] === part) runs.at(-1)![1]++
+    else runs.push([part, 1])
+  }
+  const body = runs.map(([part, count]) => part.length > 1 && count > 1 ? `${part}{${count}}` : part.repeat(count)).join('')
+  if (!slots.includes('X')) return body
+  const structured = (Object.keys(CODE_PATTERN) as CodeShape[]).filter(shape => shape !== 'XXXXXX').map(patternSource)
+  return `(?!(?:${structured.join('|')})(?![A-Za-z0-9]))${body}`
 }
 
 export function caseVariantsLLNNNN(code: string): string[] {

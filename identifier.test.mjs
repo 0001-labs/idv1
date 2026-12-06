@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import './register.mjs'
-const { mintCode, codeCandidate, backfillCodes, PoolFull } = await import('./src/identifier.ts')
+const { mintCode, codeCandidate, backfillCodes, PoolFull, claimCode, patternSource, foldCode } = await import('./src/identifier.ts')
 
 const seeded = (seed = 1) => () => {
   seed = (seed + 0x6d2b79f5) | 0
@@ -74,5 +74,51 @@ describe('draws', () => {
     assert.match(mintCode('LLNNNN', { random: seeded(23), at: { 0: 'I', 1: 'l' } }), /^Il[0-9]{4}$/)
     assert.match(codeCandidate('LLLLLL', { letters: 'Il', random: seeded(23) }), /^Il[A-Za-z]{4}$/)
     assert.match(codeCandidate('XXXXXX', { letters: 'Ol', random: seeded(23) }), /^Ol[A-Za-z0-9]{4}$/)
+  })
+})
+
+describe('claims', () => {
+  test('an async taken gets the code and its folded key, and refused codes never come back', async () => {
+    const random = seeded(29), refused = new Set(), calls = []
+    const taken = async (code, key) => {
+      calls.push([code, key])
+      await new Promise(resolve => setImmediate(resolve))
+      if (refused.size % 3 === 2) return false
+      refused.add(code)
+      return true
+    }
+    for (let round = 0; round < 200; round++) assert.ok(!refused.has(await claimCode('LLNNLL', { random, taken })))
+    assert.ok(refused.size > 0)
+    assert.ok(calls.every(([code, key]) => key === foldCode(code)))
+  })
+
+  test('a full pool ends in PoolFull after twenty asks', async () => {
+    let calls = 0
+    await assert.rejects(claimCode('coLLLL', { random: seeded(31), taken: async () => (calls++, true) }), error => error instanceof PoolFull && error.pattern === 'coLLLL')
+    assert.equal(calls, 20)
+  })
+
+  test('reserved and at pass through', async () => {
+    const taken = async () => false, random = seeded(37)
+    const plain = await Promise.all(Array.from({ length: 5000 }, () => claimCode('XXXXXX', { random, reserved, taken })))
+    assert.equal(reservedHits(plain), 0)
+    assert.match(await claimCode('LLNNNN', { random, reserved, taken, at: { 0: 'a', 1: 'r' } }), /^ar[0-9]{4}$/)
+  })
+
+  test('a pattern source accepts every draw and nothing else', () => {
+    assert.equal(patternSource('LLNNLL'), '[A-Za-z]{2}[0-9]{2}[A-Za-z]{2}')
+    const refused = { LLNNLL: ['ab12c', 'ab123c', 'ab12cd7', '12abcd'], NNLLLL: ['ab12cd', '1abcde', '12abc1'], coLLLL: ['Coabcd', 'co12ab', 'coabc'], tcOPXX: ['tcAB12', 'tcABcd', 'tcaBx9', 'TCAB7x'] }
+    const accepted = { LLNNLL: 'Il01Ol', NNLLLL: '01IlOo', coLLLL: 'coIlOo', tcOPXX: 'tcIO0l' }
+    for (const pattern of Object.keys(refused)) {
+      const whole = new RegExp(`^${patternSource(pattern)}$`), random = seeded(41)
+      assert.equal(Array.from({ length: 20000 }, () => mintCode(pattern, { random })).filter(code => !whole.test(code)).length, 0)
+      assert.ok(whole.test(accepted[pattern]))
+      for (const value of refused[pattern]) assert.ok(!whole.test(value), `${pattern} ${value}`)
+    }
+    const mention = new RegExp(`(?:^|\\s)(${patternSource('tcOPXX')})(?![A-Za-z0-9])`)
+    assert.equal('see tcAB7x today'.match(mention)?.[1], 'tcAB7x')
+    assert.equal('see tcAB12 today'.match(mention), null)
+    assert.throws(() => patternSource('LLNN-L'))
+    assert.throws(() => patternSource('LLNNL'))
   })
 })
