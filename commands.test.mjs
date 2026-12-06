@@ -49,3 +49,17 @@ test('chains name a junction of any depth and links join two claimed codes', () 
   assert.ok(directoryHealth(readDirectory(text.replace('AR coAbCd button\n', '').replace('AR Lamp01-coAbCd Lamp button\n', ''))).some(error => error.includes('sits within coAbCd')))
   assert.ok(directoryHealth(readDirectory(text.replace('AR coKind kind\n', ''))).some(error => error.includes('names coKind')))
 })
+test('the file\'s own namespace stays on line 6 and the rest go in alphabetical order', async () => {
+  const directory = readDirectory('LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nSY System\nVI Visual\nAA Aa\nenNNNN Engineer\nSY Jo4712-en4712 Joachim\n')
+  assert.ok(directoryHealth(directory).some(error => error.includes('alphabetical')))
+  const text = writeDirectory(directory)
+  assert.deepEqual(text.split('\n').slice(5, 8), ['SY System', 'AA Aa', 'VI Visual'])
+  assert.deepEqual(directoryHealth(readDirectory(text)), [])
+  const root = await mkdtemp(join(tmpdir(), 'idv1-'))
+  try {
+    await writeFile(join(root, '.id'), text)
+    const { out } = await commands.overview.run({ cwd: root })
+    assert.ok(out.startsWith('Structure\n'))
+    assert.ok(out.includes('Identifiers\n\nSY Jo4712-en4712  Joachim'))
+  } finally { await rm(root, { recursive: true, force: true }) }
+})

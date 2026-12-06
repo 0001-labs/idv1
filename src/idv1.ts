@@ -45,10 +45,12 @@ export function readDirectory(text: string): Directory {
   return directory
 }
 
+const ownerFirst = ([owner, ...rest]: Namespace[]) => owner ? [owner, ...[...rest].sort((a, b) => a.shorthand < b.shorthand ? -1 : 1)] : []
+
 export function writeDirectory(directory: Directory): string {
   return [
     SHAPES.map(shape => directory.shapes[shape] ?? shape),
-    directory.namespaces.map(({ shorthand, name }) => `${shorthand} ${name}`),
+    ownerFirst(directory.namespaces).map(({ shorthand, name }) => `${shorthand} ${name}`),
     [...directory.taxonomies].sort((a, b) => SHAPES.indexOf(a.shape) - SHAPES.indexOf(b.shape)).map(({ pattern, name }) => `${pattern.replace(/\s/g, '')} ${name}`),
     (directory.allocations ?? []).map(({ namespace, code, key }) => `${namespace} ${code} ${key}`),
     (directory.identifiers ?? []).map(identifier => `${identifier.namespace} ${junctionOf(identifier)} ${identifier.name}`),
@@ -62,6 +64,7 @@ export function directoryHealth(directory: Directory): string[] {
   const seen = (values: string[], what: string) => values.forEach((value, index) => { if (values.indexOf(value) !== index) problems.push(`${what} ${value} is declared twice`) })
   problems.push(...namespaceHealth(directory.namespaces), ...taxonomyHealth(directory.taxonomies))
   seen(directory.namespaces.map(namespace => namespace.shorthand), 'Namespace')
+  directory.namespaces.slice(2).forEach((namespace, index) => { const before = directory.namespaces[index + 1]; if (before.shorthand > namespace.shorthand) problems.push(`Namespace ${namespace.shorthand} comes before ${before.shorthand}: after the file's own namespace on line 6, namespaces go in alphabetical order`) })
   seen(directory.taxonomies.map(taxonomy => taxonomy.shorthand), 'Taxonomy')
   const identifiers = directory.identifiers ?? [], links = directory.links ?? []
   seen(identifiers.map(identifier => namespacedCode(identifier.namespace, junctionOf(identifier))), 'Identifier')
@@ -136,13 +139,17 @@ export function describeResolved(directory: Directory, resolved: Resolved[]): st
 }
 
 export function describeDirectory(directory: Directory, problems: string[] = directoryHealth(directory)): string {
+  const identifiers = directory.identifiers ?? []
   return [
+    'Structure',
+    '',
     ...SHAPES.map(shape => `${shape}  ${directory.shapes[shape] ?? ''}`.trimEnd()),
     '',
     ...directory.namespaces.map(({ shorthand, name }) => `${shorthand}      ${name}`),
     '',
     ...directory.taxonomies.map(({ pattern, name }) => `${pattern}  ${name}`),
     '',
+    ...(identifiers.length ? ['Identifiers', '', ...identifiers.map(identifier => `${identifier.namespace} ${junctionOf(identifier)}  ${identifier.name}`), ''] : []),
     problems.length ? `${problems.length} problem${problems.length === 1 ? '' : 's'}: see health` : 'healthy',
   ].join('\n')
 }

@@ -60,9 +60,9 @@ const sources = paths => {
 }
 
 export const commands = {
-  directory: {
-    usage: 'directory',
-    summary: 'The .id vocabulary and whether it is healthy',
+  overview: {
+    usage: 'overview',
+    summary: 'The structure of .id (shapes, namespaces, taxonomies), its identifiers, and whether it is healthy',
     run: ({ cwd } = {}) => ({ code: 0, out: describeDirectory(read(cwd)) }),
   },
   health: {
