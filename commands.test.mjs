@@ -4,12 +4,11 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
-import '../register.mjs'
-const { readDirectory, writeDirectory, directoryHealth } = await import('../src/idv1.ts')
-const cli = fileURLToPath(new URL('./idv1.mjs', import.meta.url))
-const run = (cwd, ...args) => new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [cli, ...args], { cwd })
+import { commands } from './commands.mjs'
+const { readDirectory, writeDirectory, directoryHealth } = await import('./src/idv1.ts')
+const host = new URL('./commands.mjs', import.meta.url).href
+const run = (cwd, name, ...args) => new Promise((resolve, reject) => {
+  const child = spawn(process.execPath, ['--input-type=module', '-e', `const { commands } = await import(${JSON.stringify(host)}); const r = await commands[${JSON.stringify(name)}].run({ args: ${JSON.stringify(args)} }); console.log(r.out); process.exit(r.code)`], { cwd })
   let output = '', error = ''
   child.stdout.on('data', value => output += value)
   child.stderr.on('data', value => error += value)
@@ -32,7 +31,10 @@ test('parallel processes preserve claims and repeated keys', async () => {
     assert.equal(directory.allocations.length, 7)
     assert.equal(directory.allocations[0].code, 'coAbCd')
     assert.deepEqual(directoryHealth(directory), [])
-    assert.equal(await run(root, 'health'), 'healthy')
+    assert.deepEqual(await commands.health.run({ cwd: root }), { code: 0, out: 'healthy' })
+    assert.equal((await commands.resolve.run({ cwd: root, args: ['AB coAbCd'] })).code, 0)
+    await writeFile(join(root, 'a.ts'), "const x = 'AB coAbCd'\n")
+    assert.deepEqual(await commands.hardcoded.run({ cwd: root }), { code: 1, out: `${join(root, 'a.ts')}:1 AB coAbCd` })
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 test('chains name a junction of any depth and links join two claimed codes', () => {

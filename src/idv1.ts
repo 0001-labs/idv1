@@ -141,17 +141,6 @@ export function describeDirectory(directory: Directory, problems: string[] = dir
     '',
     ...directory.taxonomies.map(({ pattern, name }) => `${pattern}  ${name}`),
     '',
-    problems.length ? `${problems.length} problem${problems.length === 1 ? '' : 's'}: run idv1 health` : 'healthy',
+    problems.length ? `${problems.length} problem${problems.length === 1 ? '' : 's'}: see health` : 'healthy',
   ].join('\n')
-}
-
-export function runDirectoryCommand(command: string | undefined, args: string[], text: string): { code: number; out: string } {
-  const directory = readDirectory(text)
-  const problems = directoryHealth(directory)
-  switch (command) {
-    case 'health': return { code: problems.length ? 1 : 0, out: problems.length ? problems.join('\n') : 'healthy' }
-    case 'resolve': return args.length ? { code: 0, out: args.map(value => describeResolved(directory, resolveCode(directory, value))).join('\n\n') } : { code: 2, out: 'idv1 resolve <code | junction | -NS-code>' }
-    case 'directory': case undefined: return { code: 0, out: describeDirectory(directory, problems) }
-    default: return { code: 2, out: 'idv1 directory | health | resolve <code> | hardcoded [path…]' }
-  }
 }
