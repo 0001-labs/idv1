@@ -16,8 +16,10 @@ const run = (cwd, name, ...args) => new Promise((resolve, reject) => {
   child.on('exit', code => code ? reject(new Error(error)) : resolve(output.trim()))
 })
 test('allocations round trip and are unique within each namespace', () => {
-  const directory = readDirectory('LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nAB First\nCD Second\ncoLLLL Component\nAB coAbCd = button AB label\nCD coAbCd = button\n')
+  const directory = readDirectory('LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nAB First\nCD Second\ncoLLLL Component\nAB coAbCd button AB label\nAB coWxYz fridge\nCD coAbCd button\n')
   assert.deepEqual(directoryHealth(directory), [])
+  assert.deepEqual(directory.allocations.map(entry => entry.key), ['button AB label', 'fridge', 'button'])
+  assert.deepEqual(readDirectory(writeDirectory(directory).replace(/^([A-Z]{2} \w{6}) /gm, '$1 = ')), directory)
   assert.deepEqual(readDirectory(writeDirectory(directory)), directory)
   directory.allocations.push({ ...directory.allocations[0], key: 'other' })
   assert.ok(directoryHealth(directory).some(error => error.includes('already belongs')))
@@ -38,12 +40,12 @@ test('parallel processes preserve claims and repeated keys', async () => {
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 test('chains name a junction of any depth and links join two claimed codes', () => {
-  const text = 'LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nAR Architecture\ncoLLLL Component\ntdLLLL Tool definition\nAR Lamp01 = lamp\nAR coAbCd = button\nAR coKind = kind\nAR Lamp01-coAbCd Lamp button\nAR Lamp01-coAbCd-tdQrSt Press it\nAR coAbCd coKind\n'
+  const text = 'LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nAR Architecture\ncoLLLL Component\ntdLLLL Tool definition\nAR Lamp01 lamp\nAR coAbCd button\nAR coKind kind\nAR Lamp01-coAbCd Lamp button\nAR Lamp01-coAbCd-tdQrSt Press it\nAR coAbCd coKind\n'
   const directory = readDirectory(text)
   assert.deepEqual(directoryHealth(directory), [])
   assert.deepEqual(directory.identifiers.map(entry => entry.chain), [['Lamp01', 'coAbCd'], ['Lamp01', 'coAbCd', 'tdQrSt']])
   assert.deepEqual(directory.links, [{ namespace: 'AR', code: 'coAbCd', kind: 'coKind' }])
   assert.equal(writeDirectory(directory), text)
-  assert.ok(directoryHealth(readDirectory(text.replace('AR coAbCd = button\n', '').replace('AR Lamp01-coAbCd Lamp button\n', ''))).some(error => error.includes('sits within coAbCd')))
-  assert.ok(directoryHealth(readDirectory(text.replace('AR coKind = kind\n', ''))).some(error => error.includes('names coKind')))
+  assert.ok(directoryHealth(readDirectory(text.replace('AR coAbCd button\n', '').replace('AR Lamp01-coAbCd Lamp button\n', ''))).some(error => error.includes('sits within coAbCd')))
+  assert.ok(directoryHealth(readDirectory(text.replace('AR coKind kind\n', ''))).some(error => error.includes('names coKind')))
 })
