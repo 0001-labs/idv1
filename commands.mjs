@@ -71,12 +71,14 @@ export const commands = {
     run: ({ cwd } = {}) => { const problems = directoryHealth(read(cwd)); return { code: problems.length ? 1 : 0, out: problems.length ? problems.join('\n') : 'healthy' } },
   },
   resolve: {
-    usage: 'resolve <code | junction | NS code>',
-    summary: 'The shape, taxonomy and namespace a code reads as',
+    usage: 'resolve <code | junction | NS code | NS code with check character>',
+    summary: 'The shape, taxonomy, namespace and claim a code reads as, its check character, and near matches; exits 1 when a check fails',
     run: ({ args = [], cwd } = {}) => {
       if (!args.length) return { code: 2, out: `Usage: ${commands.resolve.usage}` }
       const directory = read(cwd)
-      return { code: 0, out: args.map(value => describeResolved(directory, resolveCode(directory, value))).join('\n\n') }
+      const values = args.reduce((all, word) => /^[A-Z]{2}$/.test(all.at(-1) ?? '') ? [...all.slice(0, -1), `${all.at(-1)} ${word}`] : [...all, word], [])
+      const resolved = values.map(value => resolveCode(directory, value))
+      return { code: resolved.flat().some(entry => entry.check === 'failed') ? 1 : 0, out: resolved.map(entries => describeResolved(directory, entries)).join('\n\n') }
     },
   },
   hardcoded: {

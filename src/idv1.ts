@@ -1,4 +1,5 @@
-import { JUNCTION_SEPARATOR, parseCode, type CodeShape } from './identifier'
+import { checkCharacter, parseCheckedCode } from './check'
+import { foldCode, JUNCTION_SEPARATOR, parseCode, type CodeShape } from './identifier'
 import { namespacedCode, namespaceHealth, namespaceOf, splitNamespaced, type Namespace } from './namespace'
 import { taxonomyHealth, taxonomyOf, type Taxonomy } from './taxonomy'
 
@@ -8,7 +9,9 @@ export type Alias = { namespace: string; code: string; of: string; name: string 
 export type Link = { namespace: string; code: string; kind: string }
 export type Allocation = { namespace: string; code: string; key: string }
 export type Directory = { shapes: ShapeNames; namespaces: Namespace[]; taxonomies: Taxonomy[]; allocations?: Allocation[]; identifiers?: Identifier[]; aliases?: Alias[]; links?: Link[]; unread?: string[] }
-export type Resolved = { id: string; shape: CodeShape | null; namespace?: Namespace; taxonomy?: Taxonomy; alias?: Alias; aliases?: Alias[] }
+export type Claim = Allocation | Identifier | Alias
+export type NearMatch = { code: string; how: 'look-alike' | 'case' | 'typo' | 'swap'; claim?: Claim }
+export type Resolved = { id: string; shape: CodeShape | null; namespace?: Namespace; taxonomy?: Taxonomy; alias?: Alias; aliases?: Alias[]; written?: string; check?: 'passed' | 'failed' | 'needs namespace'; claim?: Claim; near?: NearMatch[] }
 
 const SHAPES: CodeShape[] = ['LLNNNN', 'LLNNLL', 'LLLLNN', 'LLLLLL', 'XXXXXX']
 const NAMESPACE_KEY = /^[A-Z]{2}$/
@@ -18,6 +21,7 @@ const ALIAS = /^([A-Za-z0-9]{6}) ([A-Za-z0-9]{6}) (.+)$/
 const LINK = /^([A-Za-z0-9]{6}) ([A-Za-z0-9]{6})$/
 const ALLOCATION = /^[A-Za-z0-9]{6} \S/
 const OLD_ALLOCATION = /^([A-Za-z0-9]{6}) = (?=\S)/
+const WRITTEN = /^[A-Za-z0-9]{7}$/
 export const junctionOf = (identifier: Identifier) => identifier.chain.join(JUNCTION_SEPARATOR)
 export const claimedCode = (identifier: Identifier) => identifier.chain[identifier.chain.length - 1]
 const list = <T>(value: unknown): T[] => (Array.isArray(value) ? value : []) as T[]
@@ -139,26 +143,76 @@ export function hardcodedCodes(files: Record<string, string>): { path: string; l
     .map(match => ({ path, line: text.slice(0, match.index).split('\n').length, code: namespacedCode(match[2], match[3]) })))
 }
 
+function claimOf(directory: Directory, namespace: string, code: string): Claim | undefined {
+  const identifiers = (directory.identifiers ?? []).filter(entry => entry.namespace === namespace)
+  return (directory.allocations ?? []).find(entry => entry.namespace === namespace && entry.code === code)
+    ?? identifiers.find(entry => claimedCode(entry) === code) ?? identifiers.find(entry => entry.chain[0] === code)
+    ?? (directory.aliases ?? []).find(entry => entry.namespace === namespace && entry.code === code)
+}
+
+const claimedIn = (directory: Directory, namespace: string) => [...new Set([
+  ...(directory.allocations ?? []).filter(entry => entry.namespace === namespace).map(entry => entry.code),
+  ...(directory.identifiers ?? []).filter(entry => entry.namespace === namespace).flatMap(entry => [entry.chain[0], claimedCode(entry)]),
+  ...(directory.aliases ?? []).filter(entry => entry.namespace === namespace).map(entry => entry.code),
+])]
+
+const LOOKS_LIKE: Record<string, string> = { O: '0', o: '0', I: '1', l: '1', i: '1', '0': 'Oo', '1': 'lI' }
+const SLOT: Record<string, RegExp> = { N: /[0-9]/, L: /[A-Za-z]/, O: /[A-Z]/, P: /[A-Z]/ }
+const repairs = (mask: string, id: string) => [...mask].reduce((codes, slot, index) => codes.flatMap(code => (slot === 'X' ? [id[index]] : [id[index], ...(LOOKS_LIKE[id[index]] ?? '')])
+  .filter(char => SLOT[slot]?.test(char) ?? (slot === 'X' || char === slot)).map(char => code + char)), ['']).filter(code => code !== id)
+const oneOff = (a: string, b: string): NearMatch['how'] | null => {
+  const differ = [...a].flatMap((char, index) => char === b[index] ? [] : [index])
+  return differ.length === 1 ? 'typo' : differ.length === 2 && differ[1] === differ[0] + 1 && a[differ[0]] === b[differ[1]] && a[differ[1]] === b[differ[0]] ? 'swap' : null
+}
+
+function nearMatches(directory: Directory, namespace: string, id: string, check?: string): NearMatch[] {
+  const claimed = claimedIn(directory, namespace), held = new Set(claimed)
+  if (!claimed.length) return []
+  const masks = [...directory.taxonomies.map(taxonomy => taxonomy.pattern.replace(/\s/g, '')), ...SHAPES.slice(0, 4)]
+  const found: NearMatch[] = [
+    ...masks.flatMap(mask => repairs(mask, id).filter(code => check || held.has(code)).map(code => ({ code, how: 'look-alike' as const }))),
+    ...claimed.filter(code => code !== id && foldCode(code) === foldCode(id)).map(code => ({ code, how: code.toLowerCase() === id.toLowerCase() ? 'case' as const : 'look-alike' as const })),
+    ...claimed.flatMap(code => { const how = oneOff(code, id); return how ? [{ code, how }] : [] }),
+  ]
+  return found.filter((entry, index) => found.findIndex(other => other.code === entry.code) === index && (!check || checkCharacter(namespace, entry.code) === check))
+    .slice(0, 5).map(entry => { const claim = claimOf(directory, namespace, entry.code); return claim ? { ...entry, claim } : entry })
+}
+
 export function resolveCode(directory: Directory, value: string): Resolved[] {
   const { namespace, code } = splitNamespaced(value)
-  return code.split(JUNCTION_SEPARATOR).map(id => {
+  const written = WRITTEN.test(code) ? code : undefined
+  const check = written && (namespace ? (parseCheckedCode(namespace, written) ? 'passed' : 'failed') : 'needs namespace')
+  const single = !code.includes(JUNCTION_SEPARATOR)
+  return code.split(JUNCTION_SEPARATOR).map(part => {
+    const id = check === 'passed' || check === 'failed' ? part.slice(0, 6) : part
     const shape = parseCode(id)?.shape ?? null, space = namespaceOf(directory, id, namespace), here = (directory.aliases ?? []).filter(alias => alias.namespace === space?.shorthand)
     const alias = here.find(entry => entry.code === id), aliases = here.filter(entry => entry.of === id)
-    return { id, shape, namespace: space, taxonomy: shape ? taxonomyOf(directory, id) : undefined, ...(alias && { alias }), ...(aliases.length ? { aliases } : {}) }
+    const claim = single && shape && space ? claimOf(directory, space.shorthand, id) : undefined
+    const near = single && shape && space && (!claim || check === 'failed') ? nearMatches(directory, space.shorthand, id, check === 'passed' || check === 'failed' ? written![6] : undefined) : []
+    return { id, shape, namespace: space, taxonomy: shape ? taxonomyOf(directory, id) : undefined, ...(alias && { alias }), ...(aliases.length ? { aliases } : {}), ...(written && { written }), ...(check && { check }), ...(claim && { claim }), ...(near.length ? { near } : {}) }
   })
 }
 
 const shapeName = (directory: Directory, shape: CodeShape) => directory.shapes[shape] ? `${shape} · ${directory.shapes[shape]}` : shape
+const claimText = (claim: Claim) => 'key' in claim ? `key ${claim.key}` : 'chain' in claim ? `chain ${junctionOf(claim)} · ${claim.name}` : `alias of ${claim.of} · ${claim.name}`
+const recordOf = (directory: Directory, alias: Alias) => { const record = claimOf(directory, alias.namespace, alias.of); return record ? [`  record     ${claimText(record)}`] : [] }
+const nearLines = (near: NearMatch[] = []) => near.map(({ code, claim }) => `  did you mean ${code}${claim ? ` · ${claimText(claim)}` : ''}`)
 
 export function describeResolved(directory: Directory, resolved: Resolved[]): string {
-  return resolved.map(({ id, shape, namespace, taxonomy, alias, aliases }) => [
+  return resolved.map(({ id, shape, namespace, taxonomy, alias, aliases, written, check, claim, near }) => (check === 'failed' ? [
+    `${written}  check failed: a character is wrong, or the code belongs to another namespace`,
+    ...nearLines(near),
+  ] : [
     `${id}${shape ? '' : '  not a code'}`,
     ...(shape ? [`  shape      ${shapeName(directory, shape)}`] : []),
     ...(taxonomy ? [`  taxonomy   ${taxonomy.shorthand} · ${taxonomy.name}`] : []),
     ...(namespace ? [`  namespace  ${namespace.shorthand} · ${namespace.name}`] : []),
     ...(alias ? [`  alias of   ${alias.of} · ${alias.name}`] : []),
     ...(aliases ? [`  aliases    ${aliases.map(entry => entry.code).join(' ')}`] : []),
-  ].join('\n')).join('\n\n')
+    ...(claim && 'of' in claim ? recordOf(directory, claim) : claim ? [`  claimed    ${claimText(claim)}`] : []),
+    ...(check === 'passed' ? [`  check      ${written} passes`] : check ? [`  check      needs the namespace, as in NS ${id}`] : []),
+    ...nearLines(near),
+  ]).join('\n')).join('\n\n')
 }
 
 export function describeDirectory(directory: Directory, problems: string[] = directoryHealth(directory)): string {
