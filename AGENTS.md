@@ -10,7 +10,7 @@ The five-shape identifier library. **One source:** [id.0001.dev](https://id.0001
 
 ## System parts
 
-System node: `id1` ([map](https://system.0001.dev/system?focus=id1)). Follow the studio’s Selecting System requirements workflow; inspect current edges for Stack dependencies and their evidence.
+System node: `id1` ([map](https://sy.0001.dev/system?focus=id1)). Follow the studio’s Selecting System requirements workflow; inspect current edges for Stack dependencies and their evidence.
 
 - Recorded relationships — shared: `documentation`; dependency: `sharing`.
 - Decisions/exceptions: Putting it in a product below leaves database uniqueness and domain terminology to consumers. IDv1 supplies identifiers, not authentication.
