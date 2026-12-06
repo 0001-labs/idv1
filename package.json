@@ -3,6 +3,7 @@
   "version": "4.0.11",
   "description": "Six-character IDs for agents: five shapes, taxonomy and namespaces, and a CLI that reads a codebase's .id file.",
   "license": "MIT",
+  "homepage": "https://idv1.0001.dev/docs",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/0001-labs/idv1.git"
@@ -14,7 +15,6 @@
     "bin/",
     "src/",
     "register.mjs",
-    "README.md",
     "LICENSE"
   ],
   "type": "module",
