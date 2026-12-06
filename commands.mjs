@@ -34,8 +34,8 @@ export async function allocate(file, namespace, key, pattern) {
     if (!directory.namespaces.some(entry => entry.shorthand === namespace)) throw new Error(`Undeclared namespace: ${namespace}`)
     const existing = directory.allocations?.find(entry => entry.namespace === namespace && entry.key === key)
     if (existing) return existing
-    const taken = new Set([...(directory.allocations ?? []).filter(entry => entry.namespace === namespace).map(entry => entry.code), ...(directory.identifiers ?? []).filter(entry => entry.namespace === namespace).flatMap(entry => entry.chain)])
-    const entry = { namespace, code: mintCode(pattern, { taken: code => taken.has(code) }), key }
+    const taken = new Set([...(directory.allocations ?? []).filter(entry => entry.namespace === namespace).flatMap(entry => [entry.code, entry.key]), ...(directory.identifiers ?? []).filter(entry => entry.namespace === namespace).flatMap(entry => entry.chain)])
+    const entry = { namespace, code: mintCode(pattern, { taken: code => taken.has(code), reserved: directory.taxonomies.map(taxonomy => taxonomy.pattern) }), key }
     directory.allocations = [...(directory.allocations ?? []), entry]
     const errors = directoryHealth(directory)
     if (errors.length) throw new Error(errors.join('\n'))

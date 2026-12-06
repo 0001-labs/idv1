@@ -16,10 +16,8 @@ const IDENTIFIER = /^((?:[A-Za-z0-9]{6}-)+[A-Za-z0-9]{6}) (.+)$/
 const LINK = /^([A-Za-z0-9]{6}) ([A-Za-z0-9]{6})$/
 const ALLOCATION = /^[A-Za-z0-9]{6} \S/
 const OLD_ALLOCATION = /^([A-Za-z0-9]{6}) = (?=\S)/
-const WHOLE_LINE = /^[A-Z]{2} [A-Za-z0-9]{6}[ -]/
 export const junctionOf = (identifier: Identifier) => identifier.chain.join(JUNCTION_SEPARATOR)
 export const claimedCode = (identifier: Identifier) => identifier.chain[identifier.chain.length - 1]
-const ENTRY_START = /(?<!\S)(?=[A-Z]{2}\s|[a-z]{2}[NLXOP]{4}\s)/
 const list = <T>(value: unknown): T[] => (Array.isArray(value) ? value : []) as T[]
 export const patternShape = (pattern: string) => pattern.includes('X') ? 'XXXXXX' : parseCode(pattern.replace(/N/g, '1').replace(/[LOP]/g, 'a'))?.shape ?? null
 
@@ -29,19 +27,24 @@ export function readDirectory(text: string): Directory {
     return { shapes: value.shapes ?? {}, namespaces: list(value.namespaces), taxonomies: list(value.taxonomies), allocations: list(value.allocations), identifiers: list(value.identifiers), links: list(value.links), unread: [...list<{ id: string }>(value.parts).map(part => part.id), ...list<string>(value.facts)] }
   }
   const directory: Directory = { shapes: {}, namespaces: [], taxonomies: [], allocations: [], identifiers: [], links: [], unread: [] }
-  const lines = text.split(/\r?\n/), named = new Set<string>(), claimed = new Set<string>()
-  const shapes = lines.slice(0, SHAPES.length).map(line => line.trim())
-  const entries = lines.slice(SHAPES.length).filter(line => !line.trimStart().startsWith('#')).flatMap(line => WHOLE_LINE.test(line.trim()) ? [line] : line.split(ENTRY_START)).map(line => line.trim()).filter(Boolean)
-  ;[...shapes, ...entries].forEach((line, index) => {
+  const lines = text.split(/\r?\n/).map(line => line.trim()).filter(line => line && !line.startsWith('#'))
+  lines.slice(0, SHAPES.length).forEach((line, index) => { if (line !== SHAPES[index]) directory.shapes[SHAPES[index]] = line })
+  const entries = lines.slice(SHAPES.length).map(line => {
     const [key, ...rest] = line.split(' '), name = rest.join(' ')
-    if (index < SHAPES.length) { if (line !== SHAPES[index]) directory.shapes[SHAPES[index]] = line }
-    else if (NAMESPACE_KEY.test(key) && IDENTIFIER.test(name)) { const [, junction, label] = IDENTIFIER.exec(name)!, chain = junction.split(JUNCTION_SEPARATOR); directory.identifiers!.push({ namespace: key, chain, name: label }); claimed.add(namespacedCode(key, chain[0])).add(namespacedCode(key, chain[chain.length - 1])) }
-    else if (NAMESPACE_KEY.test(key) && LINK.test(name) && name.split(' ').every(part => parseCode(part)) && (rest.some(code => claimed.has(namespacedCode(key, code))) || !named.has(key))) { const [code, kind] = name.split(' '); directory.links!.push({ namespace: key, code, kind }) }
-    else if (NAMESPACE_KEY.test(key) && (named.has(key) || OLD_ALLOCATION.test(name)) && ALLOCATION.test(name)) { const [code, ...parts] = name.replace(OLD_ALLOCATION, '$1 ').split(' '); directory.allocations!.push({ namespace: key, code, key: parts.join(' ') }); claimed.add(namespacedCode(key, code)) }
-    else if (NAMESPACE_KEY.test(key)) { directory.namespaces.push({ shorthand: key, name }); named.add(key) }
+    return { line, key, rest, name, spaced: NAMESPACE_KEY.test(key), chain: IDENTIFIER.exec(name)?.[1].split(JUNCTION_SEPARATOR), old: OLD_ALLOCATION.test(name) }
+  })
+  const declarations = new Set(entries.filter(entry => entry.spaced && !entry.chain && !entry.old).filter((entry, index, spaced) => spaced.findIndex(other => other.key === entry.key) === index))
+  const claimed = new Set(entries.filter(entry => entry.spaced && !declarations.has(entry)).flatMap(({ key, rest, name, chain }) => (chain ? [chain[0], chain[chain.length - 1]] : ALLOCATION.test(name) ? [rest[0]] : []).map(code => namespacedCode(key, code))))
+  for (const entry of entries) {
+    const { line, key, rest, name, chain } = entry, entered = entry.spaced && !declarations.has(entry)
+    if (entered && chain) directory.identifiers!.push({ namespace: key, chain, name: IDENTIFIER.exec(name)![2] })
+    else if (entered && entry.old) { const [code, ...parts] = name.replace(OLD_ALLOCATION, '$1 ').split(' '); directory.allocations!.push({ namespace: key, code, key: parts.join(' ') }) }
+    else if (entered && LINK.test(name) && claimed.has(namespacedCode(key, rest[1]))) directory.links!.push({ namespace: key, code: rest[0], kind: rest[1] })
+    else if (entered && ALLOCATION.test(name)) directory.allocations!.push({ namespace: key, code: rest[0], key: rest.slice(1).join(' ') })
+    else if (entry.spaced) directory.namespaces.push({ shorthand: key, name })
     else if (TAXONOMY_KEY.test(key)) directory.taxonomies.push({ shorthand: key.replace(/[^a-z]/g, ''), name, shape: patternShape(key)!, pattern: key })
     else directory.unread!.push(line)
-  })
+  }
   return directory
 }
 
@@ -85,7 +88,10 @@ export function directoryHealth(directory: Directory): string[] {
   for (const { shorthand, name } of directory.namespaces) if (LINK.test(name) && name.split(' ').every(part => parseCode(part))) problems.push(`Namespace ${shorthand} has a name that reads as a link`)
   problems.push(...recordHealth(directory, (directory.allocations ?? []).map(entry => ({ ...entry }))))
   seen((directory.allocations ?? []).map(entry => `${entry.namespace} ${entry.key}`), 'Allocation key')
-  for (const entry of directory.allocations ?? []) if (!entry.key.trim() || /[\r\n]/.test(entry.key)) problems.push('Allocation key must be a nonempty single line')
+  for (const { namespace, code, key } of directory.allocations ?? []) {
+    if (claimed.has(namespacedCode(namespace, key))) problems.push(`Allocation ${namespacedCode(namespace, code)} has key ${key}, a claimed code, so its line reads as a link`)
+    if (!key || /\s/.test(key)) problems.push(`Allocation ${namespacedCode(namespace, code)} has key "${key}"; a key is one word`)
+  }
   seen((directory.allocations ?? []).map(entry => namespacedCode(entry.namespace, entry.code)), 'Claim')
   seen(identifiers.map(identifier => namespacedCode(identifier.namespace, claimedCode(identifier))), 'Claim')
   for (const line of directory.unread ?? []) problems.push(`Unknown .id entry: ${line}`)

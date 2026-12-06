@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
-import { commands } from './commands.mjs'
+import { allocate, commands } from './commands.mjs'
 const { readDirectory, writeDirectory, directoryHealth } = await import('./src/idv1.ts')
 const host = new URL('./commands.mjs', import.meta.url).href
 const run = (cwd, name, ...args) => new Promise((resolve, reject) => {
@@ -16,9 +16,9 @@ const run = (cwd, name, ...args) => new Promise((resolve, reject) => {
   child.on('exit', code => code ? reject(new Error(error)) : resolve(output.trim()))
 })
 test('allocations round trip and are unique within each namespace', () => {
-  const directory = readDirectory('LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nAB First\nCD Second\ncoLLLL Component\nAB coAbCd button AB label\nAB coWxYz fridge\nCD coAbCd button\n')
+  const directory = readDirectory('LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nAB First\nCD Second\ncoLLLL Component\nAB coAbCd button\nAB coWxYz fridge\nCD coAbCd button\n')
   assert.deepEqual(directoryHealth(directory), [])
-  assert.deepEqual(directory.allocations.map(entry => entry.key), ['button AB label', 'fridge', 'button'])
+  assert.deepEqual(directory.allocations.map(entry => entry.key), ['button', 'fridge', 'button'])
   assert.deepEqual(readDirectory(writeDirectory(directory).replace(/^([A-Z]{2} \w{6}) /gm, '$1 = ')), directory)
   assert.deepEqual(readDirectory(writeDirectory(directory)), directory)
   directory.allocations.push({ ...directory.allocations[0], key: 'other' })
@@ -47,7 +47,7 @@ test('chains name a junction of any depth and links join two claimed codes', () 
   assert.deepEqual(directory.links, [{ namespace: 'AR', code: 'coAbCd', kind: 'coKind' }])
   assert.equal(writeDirectory(directory), text)
   assert.ok(directoryHealth(readDirectory(text.replace('AR coAbCd button\n', '').replace('AR Lamp01-coAbCd Lamp button\n', ''))).some(error => error.includes('sits within coAbCd')))
-  assert.ok(directoryHealth(readDirectory(text.replace('AR coKind kind\n', ''))).some(error => error.includes('names coKind')))
+  assert.ok(directoryHealth(readDirectory(text.replace('AR coKind kind\n', ''))).some(error => error.includes('AR coAbCd already belongs to button')))
 })
 test('the file\'s own namespace stays on line 6 and the rest go in alphabetical order', async () => {
   const directory = readDirectory('LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nSY System\nVI Visual\nAA Aa\nenNNNN Engineer\nSY Jo4712-en4712 Joachim\n')
@@ -61,5 +61,65 @@ test('the file\'s own namespace stays on line 6 and the rest go in alphabetical 
     const { out } = await commands.overview.run({ cwd: root })
     assert.ok(out.startsWith('Structure\n'))
     assert.ok(out.includes('Identifiers\n\nSY Jo4712-en4712  Joachim'))
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+const SHAPES = 'LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\n'
+test('a line is one entry, whatever capitals its name holds', () => {
+  const directory = readDirectory(SHAPES + 'AR Architecture for US clients\nSH Shop\ncoLLLL Component for US clients\n')
+  assert.deepEqual(directory.namespaces, [{ shorthand: 'AR', name: 'Architecture for US clients' }, { shorthand: 'SH', name: 'Shop' }])
+  assert.deepEqual(directory.taxonomies.map(entry => entry.name), ['Component for US clients'])
+  assert.deepEqual(directoryHealth(directory), [])
+})
+test('the first line of a namespace declares it, even when its name looks like an allocation', () => {
+  const directory = readDirectory(SHAPES + 'DS Design system 1\nAR Design studio\nAR Design studio\n')
+  assert.deepEqual(directory.namespaces, [{ shorthand: 'DS', name: 'Design system 1' }, { shorthand: 'AR', name: 'Design studio' }])
+  assert.deepEqual(directory.allocations, [{ namespace: 'AR', code: 'Design', key: 'studio' }])
+})
+test('comments and blank lines are skipped, also among the shapes', () => {
+  const text = SHAPES.replace('LLNNLL\n', 'LLNNLL\n\n# words\n') + 'SH Shop\n'
+  assert.deepEqual(readDirectory('# shapes\n' + text), readDirectory(SHAPES + 'SH Shop\n'))
+  assert.deepEqual(readDirectory('# shapes\n' + text).shapes, {})
+})
+test('a link reads the same above or below its allocations', () => {
+  const lines = ['AR coAbCd coKind', 'AR coAbCd button', 'AR coKind kind']
+  const above = readDirectory(SHAPES + 'AR Architecture\n' + lines.join('\n')), below = readDirectory(SHAPES + 'AR Architecture\n' + [...lines.slice(1), lines[0]].join('\n'))
+  assert.deepEqual(above, below)
+  assert.deepEqual(above.links, [{ namespace: 'AR', code: 'coAbCd', kind: 'coKind' }])
+  assert.deepEqual(directoryHealth(above), [])
+})
+test('a code-shaped key stays an allocation unless it is a claimed code', () => {
+  const directory = readDirectory(SHAPES + 'AR Architecture\nAR coAbCd system\nAR coKind kind\nAR coAbCd coKind\n')
+  assert.deepEqual(directory.allocations.map(entry => entry.key), ['system', 'kind'])
+  assert.deepEqual(directory.links, [{ namespace: 'AR', code: 'coAbCd', kind: 'coKind' }])
+  assert.deepEqual(directoryHealth(directory), [])
+  directory.allocations.push({ namespace: 'AR', code: 'coLamp', key: 'coKind' })
+  assert.ok(directoryHealth(directory).some(error => error.includes('reads as a link')))
+  directory.allocations.splice(-1, 1, { namespace: 'AR', code: 'coLamp', key: 'two words' })
+  assert.ok(directoryHealth(directory).some(error => error.includes('one word')))
+})
+test('a line nothing reads fails health', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'idv1-'))
+  try {
+    await writeFile(join(root, '.id'), SHAPES + 'SH Shop\nsomething else\n')
+    assert.deepEqual(await commands.health.run({ cwd: root }), { code: 1, out: 'Unknown .id entry: something else' })
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+test('allocate refuses a key that is a code or holds a space, and never mints an existing key', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'idv1-'))
+  try {
+    await writeFile(join(root, '.id'), SHAPES + 'SH Shop\ncoLLLL Component\nSH coAbCd button\nSH coQrSt coWxYz\n')
+    await assert.rejects(allocate(join(root, '.id'), 'SH', 'coAbCd', 'coLLLL'), /reads as a link/)
+    await assert.rejects(allocate(join(root, '.id'), 'SH', 'two words', 'coLLLL'), /one word/)
+    await assert.rejects(allocate(join(root, '.id'), 'SH', 'other', 'coWxYz'), /pool is full/)
+    assert.equal((await allocate(join(root, '.id'), 'SH', 'other', 'coWxYa')).code, 'coWxYa')
+    assert.deepEqual(commands.health.run({ cwd: root }), { code: 0, out: 'healthy' })
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+test('allocate never draws a pair another taxonomy reserves', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'idv1-'))
+  try {
+    const reserved = [...'abcdefghijklmnoprstuvwxyz']
+    await writeFile(join(root, '.id'), SHAPES + 'SH Shop\n' + reserved.map(letter => `c${letter}LLLL Kind ${letter}\n`).join(''))
+    for (let index = 0; index < 12; index++) assert.ok(!reserved.includes((await allocate(join(root, '.id'), 'SH', `key${index}`, 'cLLLLL')).code[1]))
   } finally { await rm(root, { recursive: true, force: true }) }
 })
