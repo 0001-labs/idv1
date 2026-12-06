@@ -48,3 +48,31 @@ describe('pools', () => {
     assert.equal(reservedHits(codes), 0)
   })
 })
+
+describe('draws', () => {
+  const alike = { L: /[IlO]/, X: /[IlO01]/ }
+  const drawnSlots = (pattern, code, slot) => [...pattern].map((symbol, index) => symbol === slot ? code[index] : '').join('')
+
+  test('drawn slots avoid look-alikes', () => {
+    for (const pattern of ['LLLLLL', 'XXXXXX', 'LLNNLL', 'coLLLL']) {
+      const random = seeded(13)
+      const codes = [...Array.from({ length: 20000 }, () => mintCode(pattern, { random })), ...(pattern.startsWith('co') ? [] : Array.from({ length: 20000 }, () => codeCandidate(pattern, { random })))]
+      for (const slot of ['L', 'X']) assert.equal(codes.filter(code => alike[slot].test(drawnSlots(pattern, code, slot))).length, 0)
+    }
+    const candidates = Array.from({ length: 20000 }, () => codeCandidate('LLLLLL', { letters: 'co', random: seeded(17) }))
+    assert.equal(candidates.filter(code => /[IlO]/.test(code.slice(2))).length, 0)
+  })
+
+  test('digit slots still draw 0 and 1', () => {
+    const random = seeded(19)
+    const digits = Array.from({ length: 20000 }, () => drawnSlots('LLNNLL', mintCode('LLNNLL', { random }), 'N')).join('')
+    assert.match(digits, /0/)
+    assert.match(digits, /1/)
+  })
+
+  test('chosen characters pass through', () => {
+    assert.match(mintCode('LLNNNN', { random: seeded(23), at: { 0: 'I', 1: 'l' } }), /^Il[0-9]{4}$/)
+    assert.match(codeCandidate('LLLLLL', { letters: 'Il', random: seeded(23) }), /^Il[A-Za-z]{4}$/)
+    assert.match(codeCandidate('XXXXXX', { letters: 'Ol', random: seeded(23) }), /^Ol[A-Za-z0-9]{4}$/)
+  })
+})

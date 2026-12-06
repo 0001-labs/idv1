@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import './register.mjs'
 const { readDirectory, writeDirectory, directoryHealth, resolveCode, describeResolved, describeDirectory, hardcodedCodes } = await import('./src/idv1.ts')
-const { mintCode } = await import('./src/identifier.ts')
+const { mintCode, foldCode } = await import('./src/identifier.ts')
 
 export function findDirectory(cwd = process.cwd()) {
   let dir = resolve(cwd)
@@ -34,8 +34,8 @@ export async function allocate(file, namespace, key, pattern) {
     if (!directory.namespaces.some(entry => entry.shorthand === namespace)) throw new Error(`Undeclared namespace: ${namespace}`)
     const existing = directory.allocations?.find(entry => entry.namespace === namespace && entry.key === key)
     if (existing) return existing
-    const taken = new Set([...(directory.allocations ?? []).filter(entry => entry.namespace === namespace).flatMap(entry => [entry.code, entry.key]), ...(directory.identifiers ?? []).filter(entry => entry.namespace === namespace).flatMap(entry => entry.chain)])
-    const entry = { namespace, code: mintCode(pattern, { taken: code => taken.has(code), reserved: directory.taxonomies.map(taxonomy => taxonomy.pattern) }), key }
+    const taken = new Set([...(directory.allocations ?? []).filter(entry => entry.namespace === namespace).flatMap(entry => [entry.code, entry.key]), ...(directory.identifiers ?? []).filter(entry => entry.namespace === namespace).flatMap(entry => entry.chain), ...(directory.aliases ?? []).filter(entry => entry.namespace === namespace).map(entry => entry.code)].map(foldCode))
+    const entry = { namespace, code: mintCode(pattern, { taken: code => taken.has(foldCode(code)), reserved: directory.taxonomies.map(taxonomy => taxonomy.pattern) }), key }
     directory.allocations = [...(directory.allocations ?? []), entry]
     const errors = directoryHealth(directory)
     if (errors.length) throw new Error(errors.join('\n'))

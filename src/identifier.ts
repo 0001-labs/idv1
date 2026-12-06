@@ -77,6 +77,10 @@ export class PoolFull extends Error {
   }
 }
 
+const DRAWN_LETTERS = LETTERS.replace(/[IlO]/g, '')
+const SLOTS: Record<string, string> = { L: DRAWN_LETTERS, N: DIGITS, X: DIGITS.slice(2) + DRAWN_LETTERS, O: CAPITALS, P: CAPITALS }
+export const foldCode = (code: string): string => code.toLowerCase().replace(/0/g, 'o').replace(/[1i]/g, 'l')
+
 const reservedPairs = (reserved: readonly string[] = [], own = '') => new Set(reserved.map(entry => entry.slice(0, 2)).filter(pair => pair !== own))
 const usable = (candidate: string, shape: CodeShape, reserved: Set<string>) => parseCode(candidate)?.shape === shape && !(shape === 'LLLLNN' ? blockedLLLLNNCode(candidate) : blockedCodeLetters(candidate)) && !reserved.has(candidate.slice(0, 2))
 
@@ -90,11 +94,11 @@ export function codeCandidate<K extends CodeShape>(shape: K, options: { letters?
   for (let attempt = 0; attempt < 1000; attempt++) {
     let candidate: string
     switch (shape) {
-      case 'LLNNNN': candidate = (prefix || draw(LETTERS, 2, random)) + draw(DIGITS, 4, random); break
-      case 'LLNNLL': candidate = (prefix || draw(LETTERS, 2, random)) + draw(DIGITS, 2, random) + draw(LETTERS, 2, random); break
-      case 'LLLLNN': candidate = (prefix || draw(LETTERS, 2, random)) + draw(LETTERS, 2, random) + draw(DIGITS, 2, random); break
-      case 'LLLLLL': candidate = (prefix || draw(LETTERS, 2, random)) + draw(LETTERS, 4, random); break
-      case 'XXXXXX': candidate = prefix ? prefix + draw(ALPHABET, 4, random) : draw(ALPHABET, 6, random); break
+      case 'LLNNNN': candidate = (prefix || draw(SLOTS.L, 2, random)) + draw(SLOTS.N, 4, random); break
+      case 'LLNNLL': candidate = (prefix || draw(SLOTS.L, 2, random)) + draw(SLOTS.N, 2, random) + draw(SLOTS.L, 2, random); break
+      case 'LLLLNN': candidate = (prefix || draw(SLOTS.L, 2, random)) + draw(SLOTS.L, 2, random) + draw(SLOTS.N, 2, random); break
+      case 'LLLLLL': candidate = (prefix || draw(SLOTS.L, 2, random)) + draw(SLOTS.L, 4, random); break
+      case 'XXXXXX': candidate = prefix ? prefix + draw(SLOTS.X, 4, random) : draw(SLOTS.X, 6, random); break
       default: throw new Error('Unknown IDv1 shape.')
     }
     if (usable(candidate, shape, reserved)) return candidate as Id<K>
@@ -102,7 +106,6 @@ export function codeCandidate<K extends CodeShape>(shape: K, options: { letters?
   throw new PoolFull(prefix + shape.slice(prefix.length))
 }
 
-const SLOTS: Record<string, string> = { L: LETTERS, N: DIGITS, X: ALPHABET, O: CAPITALS, P: CAPITALS }
 export type MintOptions = { taken?: (code: string) => boolean; random?: Random; at?: Record<number, string>; reserved?: readonly string[] }
 
 export function mintCode(pattern: string, options: MintOptions = {}): string {
