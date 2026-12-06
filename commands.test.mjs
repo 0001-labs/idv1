@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { allocate, commands } from './commands.mjs'
-const { readDirectory, writeDirectory, directoryHealth } = await import('./src/idv1.ts')
+const { readDirectory, writeDirectory, directoryHealth, resolveCode, describeResolved, describeDirectory } = await import('./src/idv1.ts')
 const host = new URL('./commands.mjs', import.meta.url).href
 const run = (cwd, name, ...args) => new Promise((resolve, reject) => {
   const child = spawn(process.execPath, ['--input-type=module', '-e', `const { commands } = await import(${JSON.stringify(host)}); const r = await commands[${JSON.stringify(name)}].run({ args: ${JSON.stringify(args)} }); console.log(r.out); process.exit(r.code)`], { cwd })
@@ -122,4 +122,40 @@ test('allocate never draws a pair another taxonomy reserves', async () => {
     await writeFile(join(root, '.id'), SHAPES + 'SH Shop\n' + reserved.map(letter => `c${letter}LLLL Kind ${letter}\n`).join(''))
     for (let index = 0; index < 12; index++) assert.ok(!reserved.includes((await allocate(join(root, '.id'), 'SH', `key${index}`, 'cLLLLL')).code[1]))
   } finally { await rm(root, { recursive: true, force: true }) }
+})
+test('an alias is another code for a claimed record and round trips between chains and links', async () => {
+  const text = SHAPES + 'AR Architecture\nenNNNN Engineer\ncoLLLL Component\nAR enQrSt engineer\nAR coAbCd button\nAR coKind kind\nAR Lamp01-coAbCd Lamp button\nAR Al4821 enQrSt Alma\nAR coAbCd coKind\n'
+  const directory = readDirectory(text)
+  assert.deepEqual(directory.aliases, [{ namespace: 'AR', code: 'Al4821', of: 'enQrSt', name: 'Alma' }])
+  assert.deepEqual(directoryHealth(directory), [])
+  assert.equal(writeDirectory(directory), text)
+  assert.ok(directoryHealth(readDirectory(text.replace('AR enQrSt engineer\n', ''))).some(error => error.includes('enQrSt, which nothing claims')))
+  assert.ok(directoryHealth(readDirectory(text + 'AR Al4821 other\n')).some(error => error.includes('claimed elsewhere')))
+  assert.ok(directoryHealth(readDirectory(text + 'AR Al4821 coAbCd Alma\n')).some(error => error.includes('declared twice')))
+  const [alias] = resolveCode(directory, 'AR Al4821'), [record] = resolveCode(directory, 'AR enQrSt')
+  assert.deepEqual(alias.alias, directory.aliases[0])
+  assert.deepEqual(record.aliases, directory.aliases)
+  assert.ok(describeResolved(directory, [alias]).includes('alias of   enQrSt · Alma'))
+  assert.ok(describeResolved(directory, [record]).includes('aliases    Al4821'))
+  assert.ok(describeDirectory(directory).includes('Aliases\n\nAR Al4821 enQrSt  Alma'))
+  const root = await mkdtemp(join(tmpdir(), 'idv1-'))
+  try {
+    await writeFile(join(root, '.id'), text)
+    await assert.rejects(allocate(join(root, '.id'), 'AR', 'other', 'Al4821'), /pool is full/)
+  } finally { await rm(root, { recursive: true, force: true }) }
+})
+test('a first line still declares a namespace, and later lines read as aliases only when both words are codes', () => {
+  const directory = readDirectory(SHAPES + 'DS Design system 1\nDS Design system 1\nDS Design sys 1\n')
+  assert.deepEqual(directory.namespaces, [{ shorthand: 'DS', name: 'Design system 1' }])
+  assert.deepEqual(directory.aliases, [{ namespace: 'DS', code: 'Design', of: 'system', name: '1' }])
+  assert.deepEqual(directory.allocations, [{ namespace: 'DS', code: 'Design', key: 'sys 1' }])
+})
+test('a directory without aliases writes no alias line and no Aliases section', () => {
+  const text = SHAPES + 'AR Architecture\ncoLLLL Component\nAR coAbCd button\nAR coKind kind\nAR Lamp01-coAbCd Lamp button\nAR coAbCd coKind\n'
+  const directory = readDirectory(text)
+  assert.deepEqual(directory.aliases, [])
+  assert.equal(writeDirectory(directory), text)
+  delete directory.aliases
+  assert.equal(writeDirectory(directory), text)
+  assert.ok(!describeDirectory(directory).includes('Aliases'))
 })
