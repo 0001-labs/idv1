@@ -4,7 +4,7 @@
 
 Ezo list: [`35nuCA`](https://ezo.gs/35nuCA) (IDv1), where this project's documentation lives.
 
-The five-shape identifier library. **One source:** [idv1.0001.dev](https://idv1.0001.dev/docs) documents everything, the [spec](https://idv1.0001.dev/docs/spec) the code design and `.id`, [Annotate](https://idv1.0001.dev/docs/annotate) the package and the `idv1` command; the site's brief says how to edit it. There is no README: a change to behaviour updates those pages in the same task. Public MIT source on GitHub and npm: no personal identifiers or product addresses in library code. App wire formats remain separate.
+The five-shape identifier library. **One source:** [id.0001.dev](https://id.0001.dev/docs) documents everything, the [spec](https://id.0001.dev/docs/spec) the code design and `.id`, [Annotate](https://id.0001.dev/docs/annotate) the package and the `idv1` command; the site's brief says how to edit it. There is no README: a change to behaviour updates those pages in the same task. Public MIT source on GitHub and npm: no personal identifiers or product addresses in library code. App wire formats remain separate.
 
 `directory.ts` assembles the API; `parseCode` owns classification and branding, and generators, junctions and scans use it. `idv1.ts` reads and writes `.id` and backs `bin/idv1.mjs`. Node refuses to strip types under `node_modules`, so `register.mjs` strips the package's own; the bin and plain Node consumers import it first. Test the command from a packed install (`pnpm pack`, then `npm i` the tarball in a temporary folder), not only from the repo. Sync 1 copies and dependency pins move only when a consumer explicitly upgrades.
 
@@ -24,7 +24,7 @@ System node: `id1` ([map](https://system.0001.dev/system?focus=id1)). Follow the
 
 ## Putting it in a product
 
-Copy it with Sync 1: `"ID 1": { "ids": { "to": "shared/idv1" } }` in the product's `sync.json`, then `sync1`. The folder belongs to the copy whole; never edit it. The product keeps its own database side: drawing a candidate until it is free, the `code` field and its `by_code` index, a backfill, and its own words for the kinds (Peer calls an item a listing, Ins a clip and a list a category). Choose the shape by what the thing is, as the [public specification](https://idv1.0001.dev/docs/spec) says: a person is an account, something that holds things is a list, one thing kept is an item. Draw codes with `codeCandidate(shape)` or a template that keeps the specification's rules, and read them with `isCodeOf(shape, …)` rather than a product's own patterns.
+Copy it with Sync 1: `"ID 1": { "ids": { "to": "shared/idv1" } }` in the product's `sync.json`, then `sync1`. The folder belongs to the copy whole; never edit it. The product keeps its own database side: drawing a candidate until it is free, the `code` field and its `by_code` index, a backfill, and its own words for the kinds (Peer calls an item a listing, Ins a clip and a list a category). Choose the shape by what the thing is, as the [public specification](https://id.0001.dev/docs/spec) says: a person is an account, something that holds things is a list, one thing kept is an item. Draw codes with `codeCandidate(shape)` or a template that keeps the specification's rules, and read them with `isCodeOf(shape, …)` rather than a product's own patterns.
 
 ## Git commits
 

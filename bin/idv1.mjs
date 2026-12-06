@@ -20,7 +20,7 @@ let dir = resolve(process.cwd())
 while (!existsSync(join(dir, '.id')) && dirname(dir) !== dir) dir = dirname(dir)
 const file = join(dir, '.id')
 if (!existsSync(file)) {
-  console.error('No .id file here or above. See https://idv1.0001.dev/docs/annotate')
+  console.error('No .id file here or above. See https://id.0001.dev/docs/annotate')
   process.exit(2)
 }
 if (command === 'allocate') {
