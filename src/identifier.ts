@@ -68,12 +68,25 @@ export function nameLetters(name: string, email = ''): string | null {
   return null
 }
 
-export function codeCandidate<K extends CodeShape>(shape: K, options: { letters?: string | null; random?: Random } = {}): Id<K> {
+export class PoolFull extends Error {
+  pattern: string
+  constructor(pattern: string) {
+    super(`The ${pattern} pool is full.`)
+    this.name = 'PoolFull'
+    this.pattern = pattern
+  }
+}
+
+const reservedPairs = (reserved: readonly string[] = [], own = '') => new Set(reserved.map(entry => entry.slice(0, 2)).filter(pair => pair !== own))
+const usable = (candidate: string, shape: CodeShape, reserved: Set<string>) => parseCode(candidate)?.shape === shape && !(shape === 'LLLLNN' ? blockedLLLLNNCode(candidate) : blockedCodeLetters(candidate)) && !reserved.has(candidate.slice(0, 2))
+
+export function codeCandidate<K extends CodeShape>(shape: K, options: { letters?: string | null; random?: Random; reserved?: readonly string[] } = {}): Id<K> {
   const random = options.random ?? secureRandom
   const prefix = options.letters ?? ''
   if (prefix && (!/^[A-Za-z]{2}(?![\s\S])/.test(prefix))) {
     throw new Error('A prefix must be exactly two ASCII letters .')
   }
+  const reserved = reservedPairs(options.reserved, prefix)
   for (let attempt = 0; attempt < 1000; attempt++) {
     let candidate: string
     switch (shape) {
@@ -84,32 +97,31 @@ export function codeCandidate<K extends CodeShape>(shape: K, options: { letters?
       case 'XXXXXX': candidate = prefix ? prefix + draw(ALPHABET, 4, random) : draw(ALPHABET, 6, random); break
       default: throw new Error('Unknown IDv1 shape.')
     }
-    const parsed = parseCode(candidate)
-    if (parsed?.shape === shape && !(shape === 'LLLLNN' ? blockedLLLLNNCode(candidate) : blockedCodeLetters(candidate))) return parsed.id as Id<K>
+    if (usable(candidate, shape, reserved)) return candidate as Id<K>
   }
-  throw new Error(`No ${shape} code could be drawn.`)
+  throw new PoolFull(prefix + shape.slice(prefix.length))
 }
 
-
 const SLOTS: Record<string, string> = { L: LETTERS, N: DIGITS, X: ALPHABET, O: CAPITALS, P: CAPITALS }
-export type MintOptions = { taken?: (code: string) => boolean; random?: Random; at?: Record<number, string> }
+export type MintOptions = { taken?: (code: string) => boolean; random?: Random; at?: Record<number, string>; reserved?: readonly string[] }
 
 export function mintCode(pattern: string, options: MintOptions = {}): string {
   const random = options.random ?? secureRandom
   const slots = pattern.replace(/\s/g, '')
   const shape = slots.includes('X') ? 'XXXXXX' : parseCode(slots.replace(/N/g, '1').replace(/[LOP]/g, 'a'))?.shape
   if (slots.length !== 6 || !shape) throw new Error(`${pattern} is not a six-character pattern.`)
+  const reserved = reservedPairs(options.reserved, [0, 1].map(index => options.at?.[index] ?? (SLOTS[slots[index]] ? '' : slots[index])).join(''))
   for (let attempt = 0; attempt < 1000; attempt++) {
     const candidate = [...slots].map((slot, index) => options.at?.[index] ?? (SLOTS[slot] ? pick(SLOTS[slot], random) : slot)).join('')
-    if (parseCode(candidate)?.shape === shape && !(shape === 'LLLLNN' ? blockedLLLLNNCode(candidate) : blockedCodeLetters(candidate)) && !options.taken?.(candidate)) return candidate
+    if (usable(candidate, shape, reserved) && !options.taken?.(candidate)) return candidate
   }
-  throw new Error(`No unused ${pattern} code could be drawn.`)
+  throw new PoolFull(pattern)
 }
 
 export function backfillCodes<T>(rows: readonly T[], pattern: string, options: Omit<MintOptions, 'at'> & { at?: (row: T) => Record<number, string> | undefined } = {}): [T, string][] {
   const minted = new Set<string>()
   return rows.map(row => {
-    const code = mintCode(pattern, { random: options.random, at: options.at?.(row), taken: code => minted.has(code) || !!options.taken?.(code) })
+    const code = mintCode(pattern, { random: options.random, reserved: options.reserved, at: options.at?.(row), taken: code => minted.has(code) || !!options.taken?.(code) })
     minted.add(code)
     return [row, code]
   })
