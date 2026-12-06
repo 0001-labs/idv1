@@ -1,0 +1,74 @@
+{
+  "spec": 7,
+  "shapes": {
+    "LLNNNN": ["ab1234", "QX0000", "mN9999", "Zz5050", "ab1969"],
+    "LLNNLL": ["ab12cd", "QX00YZ", "mN99pq", "co12Ab", "ab69cd"],
+    "LLLLNN": ["abcd12", "QRST99", "Mixy00", "SHOP01", "abcd70"],
+    "LLLLLL": ["abcdef", "ZZZZZZ", "MiXeDc", "planet", "button"],
+    "XXXXXX": ["123456", "202612", "000000", "a1b2c3", "A1B2C3", "1abcde", "abc123", "ab123c", "a12345"]
+  },
+  "notCodes": ["", "ab123", "abcd", "ab12345", "abcdefg", "ab-123", "ab 123", "ab_123", " ab1234", "ab1234 ", "ab1234\n", "ab12é4", "AR ab1234", "ab1234-coAbCd"],
+  "taxonomies": [
+    { "pattern": "coLLLL", "shape": "LLLLLL", "matches": ["coAbCd", "coabcd", "coZZZZ", "cobalt"], "misses": ["co12Ab", "coAb12", "Coabcd", "abcoXY", "co1234"] },
+    { "pattern": "shNNNN", "shape": "LLNNNN", "matches": ["sh0001", "sh4242"], "misses": ["SH1234", "sh12ab", "shab12", "ab0001"] },
+    { "pattern": "arLLNN", "shape": "LLLLNN", "matches": ["arxy12", "arXY00"], "misses": ["ar1234", "arxyz1", "arxyzw", "ARxy12"] },
+    { "pattern": "evXXXX", "shape": "XXXXXX", "matches": ["ev1a2b", "ev12a4"], "misses": ["evabcd", "ev1234", "ev12ab", "evab12"] }
+  ],
+  "notTaxonomies": ["CoLLLL", "c1LLLL", "coLLL", "coLLLLL"],
+  "namespaces": {
+    "valid": ["AR", "SH", "ZZ"],
+    "invalid": ["", "A", "ar", "Ar", "aR", "A1", "ARC", "Ä R"],
+    "written": [
+      { "text": "AR coAbCd", "namespace": "AR", "code": "coAbCd" },
+      { "text": "SH ab1234", "namespace": "SH", "code": "ab1234" }
+    ],
+    "notWritten": ["AR-coAbCd", "ARcoAbCd", "ar coAbCd", "AR  coAbCd", "AR coAbC", "AR coAb-Cd"]
+  },
+  "junctions": {
+    "valid": [
+      { "text": "ab1234-coAbCd", "parts": [{ "code": "ab1234", "shape": "LLNNNN" }, { "code": "coAbCd", "shape": "LLLLLL" }] },
+      { "text": "ab12cd-abcd12-a1b2c3", "parts": [{ "code": "ab12cd", "shape": "LLNNLL" }, { "code": "abcd12", "shape": "LLLLNN" }, { "code": "a1b2c3", "shape": "XXXXXX" }] }
+    ],
+    "invalid": ["", "ab1234", "ab1234-", "-ab1234", "ab1234--coAbCd", "ab1234-coAbC", "ab1234 coAbCd", "ab1234_coAbCd", "AR ab1234-coAbCd"]
+  },
+  "blocked": {
+    "never": ["button", "HeLLoo", "cofatx", "1dead2", "damn12", "Kill00", "abcd42", "abcd69"],
+    "allowed": ["planet", "coAbCd", "ab1969", "ab69cd", "abcd70", "a1b2c3"]
+  },
+  "check": {
+    "written": [
+      { "namespace": "AR", "code": "coAbCd", "written": "coAbCd9" },
+      { "namespace": "AR", "code": "ab1234", "written": "ab1234O" },
+      { "namespace": "AR", "code": "Qx07pk", "written": "Qx07pkl" },
+      { "namespace": "SH", "code": "ruMbaz", "written": "ruMbazr" },
+      { "namespace": "SH", "code": "zz9Az0", "written": "zz9Az0j" },
+      { "namespace": "SH", "code": "000000", "written": "0000001" }
+    ],
+    "rejected": [
+      { "namespace": "AR", "written": "coAbCd8", "reason": "wrong check character" },
+      { "namespace": "AR", "written": "coAbdC9", "reason": "two neighbours swapped" },
+      { "namespace": "SH", "written": "coAbCd9", "reason": "written under AR, read under SH" },
+      { "namespace": "AR", "written": "coAbCd", "reason": "no check character" },
+      { "namespace": "AR", "written": "coAbCdz", "reason": "z is never a check character" }
+    ]
+  },
+  "scan": {
+    "format": "bits: 16 hex digits, the strip's 64 cells row by row from the top left, 1 for a set bit. Byte 1 is the format (3), bytes 2 to 6 the code as a base-62 number over 0-9A-Za-z, bytes 7 and 8 a CRC-16 (polynomial 0x1021, start 0xFFFF) over bytes 1 to 6.",
+    "strips": [
+      { "code": "ab1234", "bits": "0307ce68e78e7d73" },
+      { "code": "QX00YZ", "bits": "0305a8d0872fbe04" },
+      { "code": "abcd12", "bits": "0307cef1a07cc0dd" },
+      { "code": "planet", "bits": "030b0acfd51b07ea" },
+      { "code": "a1b2c3", "bits": "0307af36f8a7b1dc" },
+      { "code": "000000", "bits": "030000000000c0f0" },
+      { "code": "zzzzzz", "bits": "030d398ed03fccd4" }
+    ],
+    "rejected": [
+      { "bits": "0307ce68e68e7d73", "reason": "one bit of ab1234 flipped, so the checksum fails" },
+      { "bits": "0207ce68e78e38d3", "reason": "format 2 with a correct checksum" },
+      { "bits": "030d398ed04043ac", "reason": "the number 62^6 with a correct checksum, one past zzzzzz" },
+      { "bits": "0307ce68e78e7d", "reason": "56 cells, not 64" }
+    ],
+    "unencodable": ["", "abc", "ab-123", "ab12345"]
+  }
+}

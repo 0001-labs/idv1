@@ -12,6 +12,7 @@
     "src/",
     "register.mjs",
     "commands.mjs",
+    "vectors.json",
     "LICENSE"
   ],
   "type": "module",
@@ -19,6 +20,7 @@
     ".": "./src/directory.ts",
     "./register": "./register.mjs",
     "./commands": "./commands.mjs",
+    "./vectors.json": "./vectors.json",
     "./explorer": "./src/util/explorer.ts",
     "./explorer.css": "./src/util/explorer.css",
     "./overview": "./src/util/overview.ts",
@@ -29,7 +31,7 @@
   },
   "scripts": {
     "check": "vp exec tsrs --noEmit",
-    "test": "node --test commands.test.mjs",
+    "test": "node --test",
     "release": "node scripts/release.mjs",
     "release:pilot": "node scripts/release-pilot.mjs"
   },
