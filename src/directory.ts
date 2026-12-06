@@ -1,4 +1,5 @@
 export * from './identifier'
+export { checkCharacter, checkedCode, parseCheckedCode } from './check'
 export { dashedNamespaces, namespacedCode, splitNamespaced, type Namespace } from './namespace'
 export { taxonomyOf, type Taxonomy } from './taxonomy'
 export * from './util/capacity'
