@@ -35,3 +35,13 @@ test('parallel processes preserve claims and repeated keys', async () => {
     assert.equal(await run(root, 'health'), 'healthy')
   } finally { await rm(root, { recursive: true, force: true }) }
 })
+test('chains name a junction of any depth and links join two claimed codes', () => {
+  const text = 'LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nAR Architecture\ncoLLLL Component\ntdLLLL Tool definition\nAR Lamp01 = lamp\nAR coAbCd = button\nAR coKind = kind\nAR Lamp01-coAbCd Lamp button\nAR Lamp01-coAbCd-tdQrSt Press it\nAR coAbCd coKind\n'
+  const directory = readDirectory(text)
+  assert.deepEqual(directoryHealth(directory), [])
+  assert.deepEqual(directory.identifiers.map(entry => entry.chain), [['Lamp01', 'coAbCd'], ['Lamp01', 'coAbCd', 'tdQrSt']])
+  assert.deepEqual(directory.links, [{ namespace: 'AR', code: 'coAbCd', kind: 'coKind' }])
+  assert.equal(writeDirectory(directory), text)
+  assert.ok(directoryHealth(readDirectory(text.replace('AR coAbCd = button\n', '').replace('AR Lamp01-coAbCd Lamp button\n', ''))).some(error => error.includes('sits within coAbCd')))
+  assert.ok(directoryHealth(readDirectory(text.replace('AR coKind = kind\n', ''))).some(error => error.includes('names coKind')))
+})
