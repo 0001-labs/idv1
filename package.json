@@ -1,6 +1,6 @@
 {
   "name": "@0001-labs/idv1",
-  "version": "4.0.12",
+  "version": "5.0.0",
   "description": "Six-character IDs for agents: five shapes, taxonomy and namespaces, and a CLI that reads a codebase's .id file.",
   "license": "MIT",
   "homepage": "https://id.0001.dev/docs",
