@@ -19,6 +19,7 @@
   "exports": {
     ".": "./src/directory.ts",
     "./register": "./register.mjs",
+    "./scan": "./src/util/scan.ts",
     "./commands": "./commands.mjs",
     "./vectors.json": "./vectors.json",
     "./explorer": "./src/util/explorer.ts",
