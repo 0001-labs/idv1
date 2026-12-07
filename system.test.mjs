@@ -7,6 +7,7 @@ import { commands } from './commands.mjs'
 const { readDirectory } = await import('./src/idv1.ts')
 const { systemPath, systemTree } = await import('./src/system.ts')
 const { layoutGraph } = await import('./src/util/graph.ts')
+const { createExplorer } = await import('./src/util/explorer.ts')
 
 const SHAPES = 'LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\n'
 const files = {
@@ -63,4 +64,11 @@ test('the graph shows the children of each open step', () => {
   const { nodes, edges } = layoutGraph(entries, ['SY', 'VI'])
   assert.deepEqual(nodes.map(node => [node.path.at(-1), node.column, node.row, node.open]), [['SY', 0, 0, true], ['DS', 1, 0, false], ['VI', 1, 1, true], ['CS', 2, 0, false]])
   assert.deepEqual(edges, [{ from: [0, 0], to: [1, 0] }, { from: [0, 0], to: [1, 1] }, { from: [1, 1], to: [2, 0] }])
+})
+test('the explorer opens a namespace to the namespaces under it', () => {
+  const node = (namespace, code) => ({ qualifiedId: `${namespace} ${code}`, namespace, shape: 'LLLLLL', label: code, group: '' })
+  const { entries } = createExplorer({ name: 'System', namespace: 'SY', namespaces: [{ pair: 'SY', name: 'System' }, { pair: 'VI', name: 'Visual' }, { pair: 'CS', name: 'Shop', under: 'VI' }], nodes: [node('SY', 'coAbCd'), node('VI', 'coWxYz'), node('CS', 'coLamp')], links: [], taxonomy: [], shapes: [], identifiers: [] })
+  assert.deepEqual(entries(['namespaces']).map(entry => [entry.id, entry.count]), [['SY', 1], ['VI', 2]])
+  assert.deepEqual(entries(['VI']).map(entry => [entry.path, entry.id]), [[['VI', 'CS'], 'CS'], [['VI', 'VI coWxYz'], 'coWxYz']])
+  assert.deepEqual(entries(['VI', 'CS']).map(entry => entry.id), ['coLamp'])
 })

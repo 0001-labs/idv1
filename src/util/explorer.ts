@@ -8,7 +8,7 @@ export type ExplorerIdentifier = { namespace: string; code: string; name: string
 export type ExplorerData = {
   name: string;
   namespace: string;
-  namespaces: { pair: string; name: string }[];
+  namespaces: { pair: string; name: string; under?: string }[];
   nodes: ExplorerNode[];
   links: ExplorerLink[];
   taxonomy: ExplorerTaxonomy[];
@@ -46,6 +46,8 @@ export function createExplorer(data: ExplorerData) {
   const topLevel = (namespace: string) => [...nodes.values()].filter(node => node.namespace === namespace && node.at === undefined
     && !(parents.get(node.qualifiedId) ?? []).some(parent => nodes.get(parent)?.namespace === namespace));
   const owner = (namespace: string) => data.namespaces.find(entry => entry.pair === namespace);
+  const nested = (namespace: string) => data.namespaces.filter(entry => entry.under === namespace).map(entry => entry.pair);
+  const namespaceRow = (path: string[], namespace: string): Entry => ({ path: [...path, namespace], id: namespace, label: owner(namespace)?.name ?? namespace, kind: 'Namespace', count: topLevel(namespace).length + nested(namespace).length });
   const byKind = (a: Node, b: Node) => (b.at ?? 0) - (a.at ?? 0) || a.group.localeCompare(b.group) || a.label.localeCompare(b.label);
 
   const tagged = (entry: Taxonomy) => [...nodes.values()].filter(node =>
@@ -94,9 +96,7 @@ export function createExplorer(data: ExplorerData) {
       ...recordEntries([], data.collections ?? []),
     ];
     if (at.startsWith('rc:')) return recordEntries(path, record(path)?.children ?? []);
-    if (at === 'namespaces') return namespaces().map(namespace => ({
-      path: [namespace], id: namespace, label: owner(namespace)?.name ?? namespace, kind: 'Namespace', count: topLevel(namespace).length,
-    }));
+    if (at === 'namespaces') return namespaces().filter(namespace => !owner(namespace)?.under).map(namespace => namespaceRow([], namespace));
     if (at === 'taxonomies') return taxonomy.map(entry => ({
       path: [`tx:${entry.tag}`], id: entry.pattern, label: entry.name, kind: shapeName(entry.shape), count: tagged(entry).length,
     }));
@@ -106,7 +106,7 @@ export function createExplorer(data: ExplorerData) {
     if (at.startsWith('id:')) return rowsOf(path, named(at.slice(3)));
     if (at.startsWith('sh:')) return rowsOf(path, ofShape(at.slice(3)));
     if (at.startsWith('tx:')) { const entry = taxonomy.find(item => item.tag === at.slice(3)); return entry ? rowsOf(path, tagged(entry)) : []; }
-    if (at.length === 2) return rowsOf(path, topLevel(at));
+    if (at.length === 2) return [...nested(at).map(namespace => namespaceRow(path, namespace)), ...rowsOf(path, topLevel(at))];
     return rowsOf(path, (children.get(at) ?? []).flatMap(id => nodes.get(id) ?? []));
   }
 
