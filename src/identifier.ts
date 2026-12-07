@@ -48,7 +48,6 @@ const pick = (chars: string, random: Random): string => {
   if (!Number.isFinite(value) || value < 0 || value >= 1) throw new RangeError('Random values must be in [0, 1).')
   return chars[Math.floor(value * chars.length)]
 }
-const draw = (chars: string, count: number, random: Random) => Array.from({ length: count }, () => pick(chars, random)).join('')
 
 const PLAIN: Record<string, string> = { ø: 'o', æ: 'a', œ: 'o', ß: 's', ð: 'd', þ: 't', ł: 'l', đ: 'd', ı: 'i' }
 
@@ -84,33 +83,13 @@ export const foldCode = (code: string): string => code.toLowerCase().replace(/0/
 const reservedPairs = (reserved: readonly string[] = [], own = '') => new Set(reserved.map(entry => entry.slice(0, 2)).filter(pair => pair !== own))
 const usable = (candidate: string, shape: CodeShape, reserved: Set<string>) => parseCode(candidate)?.shape === shape && !(shape === 'LLLLNN' ? blockedLLLLNNCode(candidate) : blockedCodeLetters(candidate)) && !reserved.has(candidate.slice(0, 2))
 
-export function codeCandidate<K extends CodeShape>(shape: K, options: { letters?: string | null; random?: Random; reserved?: readonly string[] } = {}): Id<K> {
-  const random = options.random ?? secureRandom
-  const prefix = options.letters ?? ''
-  if (prefix && (!/^[A-Za-z]{2}(?![\s\S])/.test(prefix))) {
-    throw new Error('A prefix must be exactly two ASCII letters .')
-  }
-  const reserved = reservedPairs(options.reserved, prefix)
-  for (let attempt = 0; attempt < 1000; attempt++) {
-    let candidate: string
-    switch (shape) {
-      case 'LLNNNN': candidate = (prefix || draw(SLOTS.L, 2, random)) + draw(SLOTS.N, 4, random); break
-      case 'LLNNLL': candidate = (prefix || draw(SLOTS.L, 2, random)) + draw(SLOTS.N, 2, random) + draw(SLOTS.L, 2, random); break
-      case 'LLLLNN': candidate = (prefix || draw(SLOTS.L, 2, random)) + draw(SLOTS.L, 2, random) + draw(SLOTS.N, 2, random); break
-      case 'LLLLLL': candidate = (prefix || draw(SLOTS.L, 2, random)) + draw(SLOTS.L, 4, random); break
-      case 'XXXXXX': candidate = prefix ? prefix + draw(SLOTS.X, 4, random) : draw(SLOTS.X, 6, random); break
-      default: throw new Error('Unknown IDv1 shape.')
-    }
-    if (usable(candidate, shape, reserved)) return candidate as Id<K>
-  }
-  throw new PoolFull(prefix + shape.slice(prefix.length))
-}
-
 export type MintOptions = { taken?: (code: string) => boolean; random?: Random; at?: Record<number, string>; reserved?: readonly string[] }
+
+export const patternShape = (pattern: string) => pattern.includes('X') ? 'XXXXXX' : parseCode(pattern.replace(/N/g, '1').replace(/[LOP]/g, 'a'))?.shape ?? null
 
 function slotsOf(pattern: string) {
   const slots = pattern.replace(/\s/g, '')
-  const shape = slots.includes('X') ? 'XXXXXX' : parseCode(slots.replace(/N/g, '1').replace(/[LOP]/g, 'a'))?.shape
+  const shape = patternShape(slots)
   if (slots.length !== 6 || !shape) throw new Error(`${pattern} is not a six-character pattern.`)
   return { slots, shape }
 }
@@ -123,7 +102,12 @@ export function mintCode(pattern: string, options: MintOptions = {}): string {
     const candidate = [...slots].map((slot, index) => options.at?.[index] ?? (SLOTS[slot] ? pick(SLOTS[slot], random) : slot)).join('')
     if (usable(candidate, shape, reserved) && !options.taken?.(candidate)) return candidate
   }
-  throw new PoolFull(pattern)
+  throw new PoolFull([...slots].map((slot, index) => options.at?.[index] ?? slot).join(''))
+}
+
+export function codeCandidate<K extends CodeShape>(shape: K, { letters, ...options }: { letters?: string | null; random?: Random; reserved?: readonly string[] } = {}): Id<K> {
+  if (letters && !/^[A-Za-z]{2}(?![\s\S])/.test(letters)) throw new Error('A prefix must be exactly two ASCII letters.')
+  return mintCode(shape, { ...options, at: letters ? { 0: letters[0], 1: letters[1] } : undefined }) as Id<K>
 }
 
 export function backfillCodes<T>(rows: readonly T[], pattern: string, options: Omit<MintOptions, 'at'> & { at?: (row: T) => Record<number, string> | undefined } = {}): [T, string][] {
@@ -145,7 +129,7 @@ export async function claimCode(pattern: string, { taken, ...options }: ClaimOpt
   throw new PoolFull(pattern)
 }
 
-const SLOT_SOURCE: Record<string, string> = { L: '[A-Za-z]', N: '[0-9]', X: '[A-Za-z0-9]', O: '[A-Z]', P: '[A-Z]' }
+export const SLOT_SOURCE: Record<string, string> = { L: '[A-Za-z]', N: '[0-9]', X: '[A-Za-z0-9]', O: '[A-Z]', P: '[A-Z]' }
 
 export function patternSource(pattern: string): string {
   const { slots } = slotsOf(pattern)

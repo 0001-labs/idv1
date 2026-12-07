@@ -1,5 +1,5 @@
 import { checkCharacter, parseCheckedCode } from './check'
-import { foldCode, JUNCTION_SEPARATOR, parseCode, type CodeShape } from './identifier'
+import { foldCode, JUNCTION_SEPARATOR, parseCode, patternShape, SLOT_SOURCE, type CodeShape } from './identifier'
 import { namespacedCode, namespaceHealth, namespaceOf, splitNamespaced, type Namespace } from './namespace'
 import { taxonomyHealth, taxonomyOf, type Taxonomy } from './taxonomy'
 
@@ -25,7 +25,6 @@ const WRITTEN = /^[A-Za-z0-9]{7}$/
 export const junctionOf = (identifier: Identifier) => identifier.chain.join(JUNCTION_SEPARATOR)
 export const claimedCode = (identifier: Identifier) => identifier.chain[identifier.chain.length - 1]
 const list = <T>(value: unknown): T[] => (Array.isArray(value) ? value : []) as T[]
-export const patternShape = (pattern: string) => pattern.includes('X') ? 'XXXXXX' : parseCode(pattern.replace(/N/g, '1').replace(/[LOP]/g, 'a'))?.shape ?? null
 
 export function readDirectory(text: string): Directory {
   if (text.trimStart().startsWith('{')) {
@@ -79,8 +78,7 @@ export function directoryHealth(directory: Directory): string[] {
   seen(directory.taxonomies.map(taxonomy => taxonomy.shorthand), 'Taxonomy')
   const identifiers = directory.identifiers ?? [], aliases = directory.aliases ?? [], links = directory.links ?? []
   seen(identifiers.map(identifier => namespacedCode(identifier.namespace, junctionOf(identifier))), 'Identifier')
-  const held = new Set([...(directory.allocations ?? []).map(entry => namespacedCode(entry.namespace, entry.code)), ...identifiers.flatMap(({ namespace, chain }) => [chain[0], chain[chain.length - 1]].map(code => namespacedCode(namespace, code)))])
-  const claimed = new Set([...held, ...aliases.map(alias => namespacedCode(alias.namespace, alias.code))])
+  const held = new Set(heldCodes(directory)), claimed = new Set(claimedCodes(directory))
   const declared = (namespace: string, what: string) => { if (!directory.namespaces.some(entry => entry.shorthand === namespace)) problems.push(`${what} names namespace ${namespace}, which is not declared`) }
   for (const identifier of identifiers) {
     const { namespace, chain } = identifier, junction = namespacedCode(namespace, junctionOf(identifier))
@@ -110,7 +108,6 @@ export function directoryHealth(directory: Directory): string[] {
     if (claimed.has(namespacedCode(namespace, key))) problems.push(`Allocation ${namespacedCode(namespace, code)} has key ${key}, a claimed code, so its line reads as a link`)
     if (!key || /\s/.test(key)) problems.push(`Allocation ${namespacedCode(namespace, code)} has key "${key}"; a key is one word`)
   }
-  seen((directory.allocations ?? []).map(entry => namespacedCode(entry.namespace, entry.code)), 'Claim')
   seen(identifiers.map(identifier => namespacedCode(identifier.namespace, claimedCode(identifier))), 'Claim')
   for (const line of directory.unread ?? []) problems.push(`Unknown .id entry: ${line}`)
   return problems
@@ -150,16 +147,13 @@ function claimOf(directory: Directory, namespace: string, code: string): Claim |
     ?? (directory.aliases ?? []).find(entry => entry.namespace === namespace && entry.code === code)
 }
 
-const claimedIn = (directory: Directory, namespace: string) => [...new Set([
-  ...(directory.allocations ?? []).filter(entry => entry.namespace === namespace).map(entry => entry.code),
-  ...(directory.identifiers ?? []).filter(entry => entry.namespace === namespace).flatMap(entry => [entry.chain[0], claimedCode(entry)]),
-  ...(directory.aliases ?? []).filter(entry => entry.namespace === namespace).map(entry => entry.code),
-])]
+const heldCodes = (directory: Directory) => [...(directory.allocations ?? []).map(({ namespace, code }) => namespacedCode(namespace, code)), ...(directory.identifiers ?? []).flatMap(entry => [entry.chain[0], claimedCode(entry)].map(code => namespacedCode(entry.namespace, code)))]
+const claimedCodes = (directory: Directory) => [...heldCodes(directory), ...(directory.aliases ?? []).map(({ namespace, code }) => namespacedCode(namespace, code))]
+export const claimedIn = (directory: Directory, namespace: string) => [...new Set(claimedCodes(directory).flatMap(entry => entry.startsWith(`${namespace} `) ? [entry.slice(namespace.length + 1)] : []))]
 
 const LOOKS_LIKE: Record<string, string> = { O: '0', o: '0', I: '1', l: '1', i: '1', '0': 'Oo', '1': 'lI' }
-const SLOT: Record<string, RegExp> = { N: /[0-9]/, L: /[A-Za-z]/, O: /[A-Z]/, P: /[A-Z]/ }
 const repairs = (mask: string, id: string) => [...mask].reduce((codes, slot, index) => codes.flatMap(code => (slot === 'X' ? [id[index]] : [id[index], ...(LOOKS_LIKE[id[index]] ?? '')])
-  .filter(char => SLOT[slot]?.test(char) ?? (slot === 'X' || char === slot)).map(char => code + char)), ['']).filter(code => code !== id)
+  .filter(char => SLOT_SOURCE[slot] ? new RegExp(SLOT_SOURCE[slot]).test(char) : char === slot).map(char => code + char)), ['']).filter(code => code !== id)
 const oneOff = (a: string, b: string): NearMatch['how'] | null => {
   const differ = [...a].flatMap((char, index) => char === b[index] ? [] : [index])
   return differ.length === 1 ? 'typo' : differ.length === 2 && differ[1] === differ[0] + 1 && a[differ[0]] === b[differ[1]] && a[differ[1]] === b[differ[0]] ? 'swap' : null
