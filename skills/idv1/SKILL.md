@@ -50,7 +50,7 @@ A code has one of five shapes, called by its mask. `L` is a letter, `N` a digit,
    svNNLL Service
    ```
 
-   Run the `health` command (see Commands). Done when it prints `healthy`.
+   Run `health`. Done when it prints `healthy`.
 
 6. **Give things their codes.**
    - Things in source, such as components and endpoints: `allocate SH button coLLLL` writes `SH coAbCd button` into `.id`; the same key returns the same code.
@@ -82,7 +82,7 @@ Run `resolve` before opening files.
 
 - `resolve coAbCd` gives the shape, the taxonomy, the namespace and what claims the code.
 - `resolve SH coAbCd7` also tests the seventh, check character of a hand-written code.
-- An unclaimed code gets near matches as suggestions. It may still be real: database codes are in no `.id`, so ask the application.
+- An unclaimed code gets near matches. It may still be real: database codes are in no `.id`. A host that passes `ask` to `run` answers those in `resolve` too; otherwise ask the application.
 
 ## Commands
 
@@ -97,4 +97,4 @@ console.log(out)
 process.exitCode = code
 ```
 
-Save it as `id.mjs` and run `node id.mjs health`. Commands: `overview`, `health`, `resolve`, `system`, `hardcoded`, `allocate`. Pass `master` and `roots` to `run` for `system` and cross-file `resolve`. More: https://id.0001.dev/docs/annotate.
+Save it as `id.mjs` and run `node id.mjs health`. Commands: `overview`, `health`, `resolve`, `system`, `hardcoded`, `allocate`. Pass `master` and `roots` to `run` for `system` and cross-file `resolve`. More: https://id.0001.dev/docs/annotate

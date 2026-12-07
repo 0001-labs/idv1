@@ -72,3 +72,15 @@ test('the explorer opens a namespace to the namespaces under it', () => {
   assert.deepEqual(entries(['VI']).map(entry => [entry.path, entry.id]), [[['VI', 'CS'], 'CS'], [['VI', 'VI coWxYz'], 'coWxYz']])
   assert.deepEqual(entries(['VI', 'CS']).map(entry => entry.id), ['coLamp'])
 })
+test('resolve asks the host about a code no file claims, and only then', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'idv1-'))
+  try {
+    await writeFile(join(root, '.id'), files.DS)
+    const asked = [], ask = async question => { asked.push(question); return question.id === 'coLive' ? { kind: 'Component', title: 'Live one', parent: 'Design', link: 'https://example.test/coLive' } : null }
+    const { code, out } = await commands.resolve.run({ cwd: root, args: ['DS', 'coLive', 'DS', 'coQrSt', 'DS', 'coNone'], ask })
+    assert.equal(code, 0)
+    assert.deepEqual(asked, [{ namespace: 'DS', id: 'coLive' }, { namespace: 'DS', id: 'coNone' }])
+    assert.ok(out.includes('  record     Component · Live one\n  within     Design\n  link       https://example.test/coLive'))
+    assert.equal(out.split('record').length, 2)
+  } finally { await rm(root, { recursive: true, force: true }) }
+})

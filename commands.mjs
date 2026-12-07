@@ -100,7 +100,7 @@ export const commands = {
   resolve: {
     usage: 'resolve <code | junction | NS code | NS code with check character>',
     summary: 'The shape, taxonomy, namespace and claim a code reads as, its check character, and near matches; exits 1 when a check fails',
-    run: ({ args = [], cwd, master, roots } = {}) => {
+    run: ({ args = [], cwd, master, roots, ask } = {}) => {
       if (!args.length) return { code: 2, out: `Usage: ${commands.resolve.usage}` }
       const here = read(cwd, master), system = master && openSystem(master, roots)
       const values = args.reduce((all, word) => /^[A-Z]{2}$/.test(all.at(-1) ?? '') ? [...all.slice(0, -1), `${all.at(-1)} ${word}`] : [...all, word], [])
@@ -108,7 +108,12 @@ export const commands = {
         const { directory, path, file, value: found = value } = system ? locate(system, here, value) : { directory: here }
         return { directory, entries: resolveCode(directory, found), where: path && (path.length > 1 || directory !== here) ? [`${path.join(' › ')}${file ? `  ${system.short(file)}` : ''}`] : [] }
       })
-      return { code: resolved.some(({ entries }) => entries.some(entry => entry.check === 'failed')) ? 1 : 0, out: resolved.map(({ directory, entries, where }) => [...where, describeResolved(directory, entries)].join('\n')).join('\n\n') }
+      const unclaimed = ({ entries: [entry, ...rest] }) => !rest.length && entry.shape && !entry.claim && entry.check !== 'failed'
+      const finish = records => ({ code: resolved.some(({ entries }) => entries.some(entry => entry.check === 'failed')) ? 1 : 0, out: resolved.map(({ directory, entries, where }, index) => {
+        const record = records[index]
+        return [...where, describeResolved(directory, entries), ...(record ? [`  record     ${[record.kind, record.title, record.status].filter(Boolean).join(' · ')}`, ...(record.parent ? [`  within     ${record.parent}`] : []), ...(record.link ? [`  link       ${record.link}`] : [])] : [])].join('\n')
+      }).join('\n\n') })
+      return ask ? Promise.all(resolved.map(each => unclaimed(each) ? ask({ namespace: each.entries[0].namespace?.shorthand, id: each.entries[0].id }) : null)).then(finish) : finish([])
     },
   },
   system: {
