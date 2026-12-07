@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { commands } from './commands.mjs'
 const { checkedCode, readDirectory, resolveCode } = await import('./src/directory.ts')
 
-const ID = 'LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nAR Architecture\nSH Shop\nenNNNN Engineer\ncoLLLL Component\nAR en4712 engineer\nAR coAbCd button\nAR coObCd lamp\nAR Lamp01-coQrSt Press it\nAR Al4821 en4712 Alma\n'
+const ID = 'LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nAR Architecture\nSH Shop\nenNNNN Engineer\ncoLLLL Component\nAR en4712 engineer\nAR coAbCd button\nAR coObCd lamp\nAR Lamp01-coQrSt Press it\nAR Lamp01-coObCd Lamp itself\nAR Al4821 en4712 Alma\n'
 const root = await mkdtemp(join(tmpdir(), 'idv1-resolve-'))
 await writeFile(join(root, '.id'), ID)
 const resolve = (...args) => commands.resolve.run({ cwd: root, args })
@@ -40,6 +40,7 @@ test('a claimed code says what claims it: a key, a chain or an alias and its rec
   assert.ok(resolve('AR coQrSt').out.endsWith('\n  claimed    chain Lamp01-coQrSt · Press it'))
   assert.ok(resolve('AR Al4821').out.endsWith('\n  alias of   en4712 · Alma\n  record     key engineer'))
   assert.deepEqual(resolveCode(readDirectory(ID), 'AR coAbCd')[0].claim, { namespace: 'AR', code: 'coAbCd', key: 'button' })
+  assert.ok(resolve('AR coObCd').out.endsWith('\n  claimed    key lamp\n  named      chain Lamp01-coObCd · Lamp itself'))
 })
 
 test('look-alikes, case slips and swaps of neighbours find the claimed code', () => {

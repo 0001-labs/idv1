@@ -80,7 +80,7 @@ A part with its own catalogue gets its own namespace and `.id`. Otherwise its ID
 
 Run `resolve` before opening files.
 
-- `resolve coAbCd` gives the shape, the taxonomy, the namespace and what claims the ID.
+- `resolve coAbCd` gives the shape, the taxonomy, the namespace and what claims the ID; an allocation a chain also names shows that name on a `named` line.
 - `resolve SH coAbCd7` also tests the seventh, check character of a hand-written ID.
 - An unclaimed ID gets near matches. It may still be real: database IDs are in no `.id`. A host that passes `ask` to `run` answers them in `resolve` too; otherwise ask the application.
 

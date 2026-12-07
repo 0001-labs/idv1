@@ -11,7 +11,7 @@ export type Allocation = { namespace: string; code: string; key: string }
 export type Directory = { shapes: ShapeNames; namespaces: Namespace[]; taxonomies: Taxonomy[]; allocations?: Allocation[]; identifiers?: Identifier[]; aliases?: Alias[]; links?: Link[]; unread?: string[] }
 export type Claim = Allocation | Identifier | Alias
 export type NearMatch = { code: string; how: 'look-alike' | 'case' | 'typo' | 'swap'; claim?: Claim }
-export type Resolved = { id: string; shape: CodeShape | null; namespace?: Namespace; taxonomy?: Taxonomy; alias?: Alias; aliases?: Alias[]; written?: string; check?: 'passed' | 'failed' | 'needs namespace'; claim?: Claim; near?: NearMatch[] }
+export type Resolved = { id: string; shape: CodeShape | null; namespace?: Namespace; taxonomy?: Taxonomy; alias?: Alias; aliases?: Alias[]; written?: string; check?: 'passed' | 'failed' | 'needs namespace'; claim?: Claim; named?: Identifier; near?: NearMatch[] }
 
 const SHAPES: CodeShape[] = ['LLNNNN', 'LLNNLL', 'LLLLNN', 'LLLLLL', 'XXXXXX']
 const NAMESPACE_KEY = /^[A-Z]{2}$/
@@ -182,8 +182,9 @@ export function resolveCode(directory: Directory, value: string): Resolved[] {
     const shape = parseCode(id)?.shape ?? null, space = namespaceOf(directory, id, namespace), here = (directory.aliases ?? []).filter(alias => alias.namespace === space?.shorthand)
     const alias = here.find(entry => entry.code === id), aliases = here.filter(entry => entry.of === id)
     const claim = single && shape && space ? claimOf(directory, space.shorthand, id) : undefined
+    const named = claim && 'key' in claim ? (directory.identifiers ?? []).find(entry => entry.namespace === space!.shorthand && claimedCode(entry) === id) : undefined
     const near = single && shape && space && (!claim || check === 'failed') ? nearMatches(directory, space.shorthand, id, check === 'passed' || check === 'failed' ? written![6] : undefined) : []
-    return { id, shape, namespace: space, taxonomy: shape ? taxonomyOf(directory, id) : undefined, ...(alias && { alias }), ...(aliases.length ? { aliases } : {}), ...(written && { written }), ...(check && { check }), ...(claim && { claim }), ...(near.length ? { near } : {}) }
+    return { id, shape, namespace: space, taxonomy: shape ? taxonomyOf(directory, id) : undefined, ...(alias && { alias }), ...(aliases.length ? { aliases } : {}), ...(written && { written }), ...(check && { check }), ...(claim && { claim }), ...(named && { named }), ...(near.length ? { near } : {}) }
   })
 }
 
@@ -193,7 +194,7 @@ const recordOf = (directory: Directory, alias: Alias) => { const record = claimO
 const nearLines = (near: NearMatch[] = []) => near.map(({ code, claim }) => `  did you mean ${code}${claim ? ` · ${claimText(claim)}` : ''}`)
 
 export function describeResolved(directory: Directory, resolved: Resolved[]): string {
-  return resolved.map(({ id, shape, namespace, taxonomy, alias, aliases, written, check, claim, near }) => (check === 'failed' ? [
+  return resolved.map(({ id, shape, namespace, taxonomy, alias, aliases, written, check, claim, named, near }) => (check === 'failed' ? [
     `${written}  check failed: a character is wrong, or the ID belongs to another namespace`,
     ...nearLines(near),
   ] : [
@@ -204,6 +205,7 @@ export function describeResolved(directory: Directory, resolved: Resolved[]): st
     ...(alias ? [`  alias of   ${alias.of} · ${alias.name}`] : []),
     ...(aliases ? [`  aliases    ${aliases.map(entry => entry.code).join(' ')}`] : []),
     ...(claim && 'of' in claim ? recordOf(directory, claim) : claim ? [`  claimed    ${claimText(claim)}`] : []),
+    ...(named ? [`  named      ${claimText(named)}`] : []),
     ...(check === 'passed' ? [`  check      ${written} passes`] : check ? [`  check      needs the namespace, as in NS ${id}`] : []),
     ...nearLines(near),
   ]).join('\n')).join('\n\n')
