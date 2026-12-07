@@ -83,29 +83,29 @@ export function directoryHealth(directory: Directory): string[] {
   for (const identifier of identifiers) {
     const { namespace, chain } = identifier, junction = namespacedCode(namespace, junctionOf(identifier))
     declared(namespace, `Identifier ${junction}`)
-    if (chain.some(code => !parseCode(code)) || new Set(chain).size !== chain.length) problems.push(`Identifier ${junction} must join different codes`)
+    if (chain.some(code => !parseCode(code)) || new Set(chain).size !== chain.length) problems.push(`Identifier ${junction} must join different IDs`)
     for (const code of chain.slice(1, -1)) if (!claimed.has(namespacedCode(namespace, code))) problems.push(`Identifier ${junction} sits within ${code}, which nothing claims`)
   }
   seen(aliases.map(alias => namespacedCode(alias.namespace, alias.code)), 'Alias')
   for (const { namespace, code, of, name } of aliases) {
     const alias = namespacedCode(namespace, code)
     declared(namespace, `Alias ${alias}`)
-    if (!parseCode(code) || !parseCode(of) || code === of) problems.push(`Alias ${alias} must join two different codes`)
-    if (held.has(alias)) problems.push(`Alias ${alias} is claimed elsewhere; an alias claims its own code`)
-    if (!held.has(namespacedCode(namespace, of))) problems.push(`Alias ${alias} is another code for ${of}, which nothing claims`)
+    if (!parseCode(code) || !parseCode(of) || code === of) problems.push(`Alias ${alias} must join two different IDs`)
+    if (held.has(alias)) problems.push(`Alias ${alias} is claimed elsewhere; an alias claims its own ID`)
+    if (!held.has(namespacedCode(namespace, of))) problems.push(`Alias ${alias} is another ID for ${of}, which nothing claims`)
     if (!name?.trim()) problems.push(`Alias ${alias} has no name`)
   }
   seen(links.map(({ namespace, code, kind }) => namespacedCode(namespace, `${code} ${kind}`)), 'Link')
   for (const { namespace, code, kind } of links) {
     declared(namespace, `Link ${namespacedCode(namespace, code)}`)
-    if (code === kind) problems.push(`Link ${namespacedCode(namespace, code)} must join two different codes`)
+    if (code === kind) problems.push(`Link ${namespacedCode(namespace, code)} must join two different IDs`)
     for (const end of [code, kind]) if (!claimed.has(namespacedCode(namespace, end))) problems.push(`Link ${namespacedCode(namespace, code)} ${kind} names ${end}, which nothing claims`)
   }
   for (const { shorthand, name } of directory.namespaces) if (LINK.test(name) && name.split(' ').every(part => parseCode(part))) problems.push(`Namespace ${shorthand} has a name that reads as a link`)
   problems.push(...recordHealth(directory, (directory.allocations ?? []).map(entry => ({ ...entry }))))
   seen((directory.allocations ?? []).map(entry => `${entry.namespace} ${entry.key}`), 'Allocation key')
   for (const { namespace, code, key } of directory.allocations ?? []) {
-    if (claimed.has(namespacedCode(namespace, key))) problems.push(`Allocation ${namespacedCode(namespace, code)} has key ${key}, a claimed code, so its line reads as a link`)
+    if (claimed.has(namespacedCode(namespace, key))) problems.push(`Allocation ${namespacedCode(namespace, code)} has key ${key}, a claimed ID, so its line reads as a link`)
     if (!key || /\s/.test(key)) problems.push(`Allocation ${namespacedCode(namespace, code)} has key "${key}"; a key is one word`)
   }
   seen(identifiers.map(identifier => namespacedCode(identifier.namespace, claimedCode(identifier))), 'Claim')
@@ -121,13 +121,13 @@ export function recordHealth(directory: Directory, records: CodeRecord[], releas
   const before = new Map(released.map(record => [record.key, record]))
   for (const { key, code, namespace, pattern } of records) {
     const qualified = namespacedCode(namespace, code)
-    if (!parseCode(code)) problems.push(`${key}: ${code} is not a code`)
+    if (!parseCode(code)) problems.push(`${key}: ${code} is not an ID`)
     else if (pattern && taxonomyOf(directory, code)?.pattern.replace(/\s/g, '') !== pattern.replace(/\s/g, '')) problems.push(`${key}: ${code} does not fit ${pattern}`)
     if (namespace && !directory.namespaces.some(entry => entry.shorthand === namespace)) problems.push(`${key}: namespace ${namespace} is not in .id`)
     if (owners.has(qualified)) problems.push(`${key}: ${qualified} already belongs to ${owners.get(qualified)}`)
     owners.set(qualified, key)
     const old = before.get(key)
-    if (old && (old.code !== code || (old.namespace ?? '') !== (namespace ?? ''))) problems.push(`${key}: released as ${namespacedCode(old.namespace, old.code)}, now ${qualified}; a code never changes`)
+    if (old && (old.code !== code || (old.namespace ?? '') !== (namespace ?? ''))) problems.push(`${key}: released as ${namespacedCode(old.namespace, old.code)}, now ${qualified}; an ID never changes`)
   }
   return problems
 }
@@ -194,10 +194,10 @@ const nearLines = (near: NearMatch[] = []) => near.map(({ code, claim }) => `  d
 
 export function describeResolved(directory: Directory, resolved: Resolved[]): string {
   return resolved.map(({ id, shape, namespace, taxonomy, alias, aliases, written, check, claim, near }) => (check === 'failed' ? [
-    `${written}  check failed: a character is wrong, or the code belongs to another namespace`,
+    `${written}  check failed: a character is wrong, or the ID belongs to another namespace`,
     ...nearLines(near),
   ] : [
-    `${id}${shape ? '' : '  not a code'}`,
+    `${id}${shape ? '' : '  not an ID'}`,
     ...(shape ? [`  shape      ${shapeName(directory, shape)}`] : []),
     ...(taxonomy ? [`  taxonomy   ${taxonomy.shorthand} · ${taxonomy.name}`] : []),
     ...(namespace ? [`  namespace  ${namespace.shorthand} · ${namespace.name}`] : []),

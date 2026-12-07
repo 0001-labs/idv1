@@ -1,13 +1,13 @@
 ---
 name: idv1
-description: Annotate a codebase with IDv1 and read its codes. Use when a repository has no `.id` file and should get one, when choosing shape words, a namespace, taxonomies or names for `.id`, when placing one `.id` under another, or when asked what a six-character code is.
+description: Annotate a codebase with IDv1 and read its IDs. Use when a repository has no `.id` file and should get one, when choosing shape words, a namespace, taxonomies or names for `.id`, when placing one `.id` under another, or when asked what a six-character ID is.
 ---
 
 # IDv1
 
-Every record gets a six-character code, and one file at the repository root, `.id`, holds the vocabulary. Reference: https://id.0001.dev/docs/spec.
+Every record gets a six-character ID, and one file at the repository root, `.id`, holds the vocabulary. Reference: https://id.0001.dev/docs/spec.
 
-A code has one of five shapes, called by its mask. `L` is a letter, `N` a digit, `X` either.
+An ID has one of five shapes, called by its mask. `L` is a letter, `N` a digit, `X` either.
 
 | Mask | Holds | Words codebases use |
 | --- | --- | --- |
@@ -30,11 +30,11 @@ A code has one of five shapes, called by its mask. `L` is a letter, `N` a digit,
 
 3. **Choose the namespace.** Two capitals from the product's name: its first two letters, or its initials when those are taken (`SH` for Shop). It goes on line 6. Under a parent, read the parent's `.id` first and pick a pair it does not list.
 
-4. **Add taxonomies only where a reader needs the kind from the code alone.** A taxonomy is a lowercase pair fixed at the start of one shape: `coLLLL Component`.
+4. **Add taxonomies only where a reader needs the kind from the ID alone.** A taxonomy is a lowercase pair fixed at the start of one shape: `coLLLL Component`.
    - Good candidates turn up in handovers: components, endpoints, issues, services, outcomes.
    - Take the pair from the name's first two letters (`co`, `is`), or two strong consonants when that pair is taken (`sv` for Service).
-   - One shape per taxonomy, and no two taxonomies may match the same codes.
-   - A fixed pair spends space: `agNNNN` leaves 10,000 codes. Skip a taxonomy that only repeats the shape word.
+   - One shape per taxonomy, and no two taxonomies may match the same IDs.
+   - A fixed pair spends space: `agNNNN` leaves 10,000 IDs. Skip a taxonomy that only repeats the shape word.
 
 5. **Write `.id` and check it.** Five shape lines in mask order, the namespace, then the taxonomies.
 
@@ -52,37 +52,37 @@ A code has one of five shapes, called by its mask. `L` is a letter, `N` a digit,
 
    Run `health`. Done when it prints `healthy`.
 
-6. **Give things their codes.**
-   - Things in source, such as components and endpoints: `allocate SH button coLLLL` writes `SH coAbCd button` into `.id`; the same key returns the same code.
+6. **Give things their IDs.**
+   - Things in source, such as components and endpoints: `allocate SH button coLLLL` writes `SH coAbCd button` into `.id`; the same key returns the same ID.
    - Records in a database: add a `code` column beside the record's own key and a unique index on `foldCode(code)`. Claim with `claimCode(pattern, { taken, reserved })`. Build any regular expression with `patternSource(pattern)`, never by hand.
-   - A code never changes and is never reused.
+   - An ID never changes and is never reused.
 
-7. **Make it stick.** Run `health` in the build. Add this line to the instructions agents read: `Read .id first. Name records by their code, namespaces and taxonomies by their shorthand.`
+7. **Make it stick.** Run `health` in the build. Add this line to the instructions agents read: `Read .id first. Name records by their ID, namespaces and taxonomies by their shorthand.`
 
 ## Names in `.id`
 
 - **Namespace and taxonomy names** are what people call the thing: `SH Shop`, `epLLLL Endpoint`.
 - **An allocation key** is one stable word for what the thing is, not where its file sits: `button`, `checkout-total`, never `src/ui/button.ts`. A moved file keeps its key.
-- **A chain** names a code within others: `SH Lamp01-coAbCd Lamp button`.
-- **An alias** gives a record a second code, such as a person's handle: `SH Al4821 en4821 Alma`.
-- Write a namespaced code as `SH coAbCd`: one space, never a dash. A hyphen joins the codes of a junction.
+- **A chain** names an ID within others: `SH Lamp01-coAbCd Lamp button`.
+- **An alias** gives a record a second ID, such as a person's handle: `SH Al4821 en4821 Alma`.
+- Write a namespaced ID as `SH coAbCd`: one space, never a dash. A hyphen joins the IDs of a junction.
 
 ## One `.id` under another
 
-A part with its own catalogue gets its own namespace and `.id`. Otherwise its codes stay in the parent's file.
+A part with its own catalogue gets its own namespace and `.id`. Otherwise its IDs stay in the parent's file.
 
 - The parent lists the child after its own namespace, in alphabetical order: `LT Lighting` in Architecture's file puts Lighting under it.
 - The first file to list a namespace is its parent. A child listing its parent only refers to it.
 - The host names the top file as `master` and the folders to search as `roots`. Then `tree` prints the namespaces, and `resolve LT coAbCd` answers from Lighting's file from any folder.
 - A file nobody lists is reported as unregistered; add its line to its parent.
 
-## What is this code?
+## What is this ID?
 
 Run `resolve` before opening files.
 
-- `resolve coAbCd` gives the shape, the taxonomy, the namespace and what claims the code.
-- `resolve SH coAbCd7` also tests the seventh, check character of a hand-written code.
-- An unclaimed code gets near matches. It may still be real: database codes are in no `.id`. A host that passes `ask` to `run` answers them in `resolve` too; otherwise ask the application.
+- `resolve coAbCd` gives the shape, the taxonomy, the namespace and what claims the ID.
+- `resolve SH coAbCd7` also tests the seventh, check character of a hand-written ID.
+- An unclaimed ID gets near matches. It may still be real: database IDs are in no `.id`. A host that passes `ask` to `run` answers them in `resolve` too; otherwise ask the application.
 
 ## Commands
 

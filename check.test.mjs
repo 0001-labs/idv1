@@ -74,8 +74,8 @@ test('bad input is rejected like the other helpers', () => {
     assert.throws(() => parseCheckedCode(namespace, 'coAbCd9'), /not two capitals/)
   }
   for (const code of ['coAbC', 'coAbCd9', 'co-bCd', '']) {
-    assert.throws(() => checkCharacter('AR', code), /is no IDv1 code/)
-    assert.throws(() => checkedCode('AR', code), /is no IDv1 code/)
+    assert.throws(() => checkCharacter('AR', code), /is not an IDv1 ID/)
+    assert.throws(() => checkedCode('AR', code), /is not an IDv1 ID/)
   }
   for (const text of ['coAbCd', 'coAbCd99', 'co-bCd9', ' coAbCd9', 'AR coAbCd9', '']) assert.equal(parseCheckedCode('AR', text), null)
 })

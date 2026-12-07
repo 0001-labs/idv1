@@ -22,7 +22,7 @@ test('a written form that passes resolves its six characters and says so', () =>
 
 test('a wrong check character fails with exit 1 and offers the near match', () => {
   const written = 'coAbCe' + checkedCode('AR', 'coAbCd').at(-1)
-  assert.deepEqual(resolve(`AR ${written}`), { code: 1, out: `${written}  check failed: a character is wrong, or the code belongs to another namespace\n  did you mean coAbCd · key button` })
+  assert.deepEqual(resolve(`AR ${written}`), { code: 1, out: `${written}  check failed: a character is wrong, or the ID belongs to another namespace\n  did you mean coAbCd · key button` })
 })
 
 test('a check character keeps only the near matches it fits, claimed or not', () => {
@@ -32,7 +32,7 @@ test('a check character keeps only the near matches it fits, claimed or not', ()
 })
 
 test('a seven-character form without a namespace cannot be checked', () => {
-  assert.deepEqual(resolve('coAbCd9'), { code: 0, out: 'coAbCd9  not a code\n  check      needs the namespace, as in NS coAbCd9' })
+  assert.deepEqual(resolve('coAbCd9'), { code: 0, out: 'coAbCd9  not an ID\n  check      needs the namespace, as in NS coAbCd9' })
 })
 
 test('a claimed code says what claims it: a key, a chain or an alias and its record', () => {

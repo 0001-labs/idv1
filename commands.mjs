@@ -98,8 +98,8 @@ export const commands = {
     run: ({ cwd } = {}) => { const problems = directoryHealth(read(cwd)); return { code: problems.length ? 1 : 0, out: problems.length ? problems.join('\n') : 'healthy' } },
   },
   resolve: {
-    usage: 'resolve <code | junction | NS code | NS code with check character>',
-    summary: 'The shape, taxonomy, namespace and claim a code reads as, its check character, and near matches; exits 1 when a check fails',
+    usage: 'resolve <ID | junction | NS ID | NS ID with check character>',
+    summary: 'The shape, taxonomy, namespace and claim an ID reads as, its check character, and near matches; exits 1 when a check fails',
     run: ({ args = [], cwd, master, roots, ask } = {}) => {
       if (!args.length) return { code: 2, out: `Usage: ${commands.resolve.usage}` }
       const here = read(cwd, master), tree = master && openTree(master, roots)
@@ -118,7 +118,7 @@ export const commands = {
   },
   tree: {
     usage: 'tree',
-    summary: 'The namespaces under the master .id as a tree, each with its file and how many codes it claims; exits 1 with each problem',
+    summary: 'The namespaces under the master .id as a tree, each with its file and how many IDs it claims; exits 1 with each problem',
     run: ({ master, roots } = {}) => {
       if (!master) return { code: 2, out: 'No master .id: the host CLI names one' }
       const tree = openTree(master, roots), { entries, problems } = namespaceTree(tree.top.directory, tree.catalogue)
@@ -137,15 +137,15 @@ export const commands = {
   },
   hardcoded: {
     usage: 'hardcoded [path…]',
-    summary: 'Quoted "NS code" strings written into source; exits 1 when any',
+    summary: 'Quoted "NS ID" strings written into source; exits 1 when any',
     run: ({ args = [], cwd = process.cwd() } = {}) => {
       const found = hardcodedCodes(sources((args.length ? args : ['.']).map(path => resolve(cwd, path))))
-      return { code: found.length ? 1 : 0, out: found.length ? found.map(({ path, line, code }) => `${path}:${line} ${code}`).join('\n') : 'no codes written into source' }
+      return { code: found.length ? 1 : 0, out: found.length ? found.map(({ path, line, code }) => `${path}:${line} ${code}`).join('\n') : 'no IDs written into source' }
     },
   },
   allocate: {
     usage: 'allocate <namespace> <key> <pattern>',
-    summary: 'Claim a code for a key in .id; the same key returns the same code',
+    summary: 'Claim an ID for a key in .id; the same key returns the same ID',
     run: async ({ args = [], cwd } = {}) => ({ code: 0, out: JSON.stringify(await allocate(findDirectory(cwd), ...args)) }),
   },
 }

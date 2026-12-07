@@ -153,8 +153,8 @@ export function caseVariantsLLNNNN(code: string): string[] {
 export const JUNCTION_SEPARATOR = '-'
 
 export function junction(...codes: string[]): string {
-  if (codes.length < 2) throw new Error('A junction joins two codes or more.')
-  for (const code of codes) if (!codeShape(code)) throw new Error(`${code} is no IDv1 code.`)
+  if (codes.length < 2) throw new Error('A junction joins two IDs or more.')
+  for (const code of codes) if (!codeShape(code)) throw new Error(`${code} is not an IDv1 ID.`)
   return codes.join(JUNCTION_SEPARATOR)
 }
 
