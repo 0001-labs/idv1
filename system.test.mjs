@@ -41,12 +41,12 @@ test('resolve and system follow the master across folders', async () => {
     const master = join(root, 'system/.id'), roots = [root]
     const system = commands.system.run({ master, roots })
     assert.equal(system.code, 0)
-    assert.equal(system.out, [`SY System  ${master}`, `  DS Design  ${join(root, 'design/.id')}`, `  VI Visual  ${join(root, 'visual/.id')}`, `    CS Shop  ${join(root, 'visual/shop/.id')}`, '', 'Unregistered: no file under SY lists these', `ZZ Stray  ${join(root, 'stray/.id')}`].join('\n'))
+    assert.equal(system.out, ['SY System     1  system/.id', '  DS Design   1  design/.id', '  VI Visual   1  visual/.id', '    CS Shop   1  visual/shop/.id', '              4', '', 'Unregistered', 'ZZ Stray      0  stray/.id'].join('\n'))
     const far = commands.resolve.run({ cwd: join(root, 'system'), args: ['CS', 'coLamp'], master, roots }).out
-    assert.ok(far.startsWith(`SY › VI › CS  ${join(root, 'visual/shop/.id')}\ncoLamp`))
+    assert.ok(far.startsWith('SY › VI › CS  visual/shop/.id\ncoLamp'))
     assert.ok(far.includes('claimed    key lamp'))
     const up = commands.resolve.run({ cwd: join(root, 'visual/shop'), args: ['coAbCd'], master, roots }).out
-    assert.ok(up.startsWith(`SY  ${master}\ncoAbCd`))
+    assert.ok(up.startsWith('SY  system/.id\ncoAbCd'))
     assert.ok(up.includes('claimed    key button'))
     assert.ok(!commands.resolve.run({ cwd: join(root, 'visual/shop'), args: ['coAbCd'] }).out.includes('claimed'))
     assert.ok(commands.resolve.run({ cwd: tmpdir(), args: ['DS', 'coQrSt'], master, roots }).out.includes('claimed    key colour'))

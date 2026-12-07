@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { setTimeout } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import './register.mjs'
 const { readDirectory, writeDirectory, directoryHealth, resolveCode, describeResolved, describeDirectory, hardcodedCodes, claimedIn } = await import('./src/idv1.ts')
 const { mintCode, foldCode } = await import('./src/identifier.ts')
@@ -70,14 +70,15 @@ export function openSystem(master, roots = [dirname(master)]) {
     if (rest.length) throw new Error(twice().find(problem => problem.startsWith(`Namespace ${path.at(-1)} `)))
     return entry && { ...entry, path }
   }
-  return { top: top.directory, own, others, twice, at, catalogue: namespace => held(namespace)[0]?.directory }
+  const short = file => { const root = roots.map(root => resolve(root)).find(root => file.startsWith(root + sep)); return root ? relative(root, file) : file }
+  return { top, own, others, twice, at, short, catalogue: namespace => held(namespace)[0]?.directory }
 }
 
 function locate(system, here, value) {
   const { namespace } = splitNamespaced(value), own = here.namespaces[0]?.shorthand
-  if (namespace) { const path = namespace !== own && systemPath(system.top, system.catalogue, namespace); return (path && system.at(path)) || { directory: here } }
+  if (namespace) { const path = namespace !== own && systemPath(system.top.directory, system.catalogue, namespace); return (path && system.at(path)) || { directory: here } }
   if (!/^[A-Za-z0-9]{6}$/.test(value) || !own) return { directory: here }
-  const path = systemPath(system.top, system.catalogue, own) ?? [own]
+  const path = systemPath(system.top.directory, system.catalogue, own) ?? [own]
   for (const step of [{ directory: here, path }, ...path.slice(0, -1).map((_, index) => system.at(path.slice(0, index + 1))).reverse()]) {
     const qualified = step && `${step.directory.namespaces[0]?.shorthand} ${value}`
     if (step && resolveCode(step.directory, qualified)[0].claim) return { ...step, value: qualified }
@@ -105,22 +106,26 @@ export const commands = {
       const values = args.reduce((all, word) => /^[A-Z]{2}$/.test(all.at(-1) ?? '') ? [...all.slice(0, -1), `${all.at(-1)} ${word}`] : [...all, word], [])
       const resolved = values.map(value => {
         const { directory, path, file, value: found = value } = system ? locate(system, here, value) : { directory: here }
-        return { directory, entries: resolveCode(directory, found), where: path && (path.length > 1 || directory !== here) ? [`${path.join(' › ')}${file ? `  ${file}` : ''}`] : [] }
+        return { directory, entries: resolveCode(directory, found), where: path && (path.length > 1 || directory !== here) ? [`${path.join(' › ')}${file ? `  ${system.short(file)}` : ''}`] : [] }
       })
       return { code: resolved.some(({ entries }) => entries.some(entry => entry.check === 'failed')) ? 1 : 0, out: resolved.map(({ directory, entries, where }) => [...where, describeResolved(directory, entries)].join('\n')).join('\n\n') }
     },
   },
   system: {
     usage: 'system',
-    summary: 'The namespaces under the master .id as a tree, each with its file; exits 1 with each problem',
+    summary: 'The namespaces under the master .id as a tree, each with its file and how many codes it claims; exits 1 with each problem',
     run: ({ master, roots } = {}) => {
       if (!master) return { code: 2, out: 'No master .id: the host CLI names one' }
-      const system = openSystem(master, roots), { entries, problems } = systemTree(system.top, system.catalogue)
+      const system = openSystem(master, roots), { entries, problems } = systemTree(system.top.directory, system.catalogue)
       const reached = new Set(entries.map(entry => entry.path.at(-1))), all = [...problems, ...system.twice()]
       const loose = [...system.others()].filter(([namespace]) => namespace && !reached.has(namespace)).flatMap(([, files]) => files)
+      const held = entries.map(({ path }) => path.length === 1 ? system.top : system.others().get(path.at(-1))?.[0])
+      const codes = ({ directory }) => directory.namespaces.reduce((sum, { shorthand }) => sum + claimedIn(directory, shorthand).length, 0)
+      const rows = [...entries.map(({ path, name }, index) => ({ label: `${'  '.repeat(path.length - 1)}${path.at(-1)} ${name}`, entry: held[index] })), { label: '', total: held.filter(Boolean).reduce((sum, entry) => sum + codes(entry), 0) },
+        ...(loose.length ? [{}, { label: 'Unregistered' }, ...loose.map(entry => ({ label: `${entry.directory.namespaces[0].shorthand} ${entry.directory.namespaces[0].name}`, entry }))] : [])]
+      const wide = Math.max(...rows.map(row => row.label?.length ?? 0)), digits = Math.max(...rows.map(row => String(row.total ?? (row.entry ? codes(row.entry) : '')).length))
       return { code: all.length ? 1 : 0, out: [
-        ...entries.map(({ path, name }) => { const file = path.length === 1 ? resolve(master) : system.others().get(path.at(-1))?.[0].file; return `${'  '.repeat(path.length - 1)}${path.at(-1)} ${name}${file ? `  ${file}` : ''}` }),
-        ...(loose.length ? ['', `Unregistered: no file under ${system.own} lists these`, ...loose.map(({ file, directory }) => `${directory.namespaces[0].shorthand} ${directory.namespaces[0].name}  ${file}`)] : []),
+        ...rows.map(({ label = '', entry, total }) => (entry || total !== undefined ? `${label.padEnd(wide)}  ${String(total ?? codes(entry)).padStart(digits)}${entry ? `  ${system.short(entry.file)}` : ''}` : label)),
         ...(all.length ? ['', ...all] : []),
       ].join('\n') }
     },
