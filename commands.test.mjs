@@ -50,17 +50,17 @@ test('chains name a junction of any depth and links join two claimed codes', () 
   assert.ok(directoryHealth(readDirectory(text.replace('AR coKind kind\n', ''))).some(error => error.includes('AR coAbCd already belongs to button')))
 })
 test('the file\'s own namespace stays on line 6 and the rest go in alphabetical order', async () => {
-  const directory = readDirectory('LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nSY System\nVI Visual\nAA Aa\nenNNNN Engineer\nSY Jo4712-en4712 Joachim\n')
+  const directory = readDirectory('LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nST Studio\nWO Workshop\nBA Bath\nenNNNN Engineer\nST Al4821-en4821 Alma\n')
   assert.ok(directoryHealth(directory).some(error => error.includes('alphabetical')))
   const text = writeDirectory(directory)
-  assert.deepEqual(text.split('\n').slice(5, 8), ['SY System', 'AA Aa', 'VI Visual'])
+  assert.deepEqual(text.split('\n').slice(5, 8), ['ST Studio', 'BA Bath', 'WO Workshop'])
   assert.deepEqual(directoryHealth(readDirectory(text)), [])
   const root = await mkdtemp(join(tmpdir(), 'idv1-'))
   try {
     await writeFile(join(root, '.id'), text)
     const { out } = await commands.overview.run({ cwd: root })
     assert.ok(out.startsWith('Structure\n'))
-    assert.ok(out.includes('Identifiers\n\nSY Jo4712-en4712  Joachim'))
+    assert.ok(out.includes('Identifiers\n\nST Al4821-en4821  Alma'))
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 const SHAPES = 'LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\n'

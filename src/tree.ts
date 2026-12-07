@@ -1,12 +1,12 @@
 import type { Directory } from './idv1'
 
-export type SystemEntry = { path: string[]; name: string }
+export type TreeEntry = { path: string[]; name: string }
 export type Catalogues = (namespace: string) => Directory | undefined
 
-export function* walkSystem(master: Directory, catalogues: Catalogues, problems: string[] = []): Generator<SystemEntry> {
+export function* walkTree(master: Directory, catalogues: Catalogues, problems: string[] = []): Generator<TreeEntry> {
   const [own] = master.namespaces
   if (!own) return
-  const entries: SystemEntry[] = [{ path: [own.shorthand], name: own.name }]
+  const entries: TreeEntry[] = [{ path: [own.shorthand], name: own.name }]
   yield entries[0]
   for (const { path } of entries) {
     const at = path[path.length - 1], directory = path.length === 1 ? master : catalogues(at)
@@ -18,12 +18,12 @@ export function* walkSystem(master: Directory, catalogues: Catalogues, problems:
   }
 }
 
-export function systemPath(master: Directory, catalogues: Catalogues, namespace: string): string[] | null {
-  for (const { path } of walkSystem(master, catalogues)) if (path[path.length - 1] === namespace) return path
+export function treePath(master: Directory, catalogues: Catalogues, namespace: string): string[] | null {
+  for (const { path } of walkTree(master, catalogues)) if (path[path.length - 1] === namespace) return path
   return null
 }
 
-export function systemTree(master: Directory, catalogues: Catalogues): { entries: SystemEntry[]; problems: string[] } {
-  const problems: string[] = [], entries = [...walkSystem(master, catalogues, problems)]
+export function namespaceTree(master: Directory, catalogues: Catalogues): { entries: TreeEntry[]; problems: string[] } {
+  const problems: string[] = [], entries = [...walkTree(master, catalogues, problems)]
   return { entries: entries.sort((a, b) => a.path.join(' ') < b.path.join(' ') ? -1 : 1), problems }
 }

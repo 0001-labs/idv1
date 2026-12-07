@@ -24,11 +24,11 @@ A code has one of five shapes, called by its mask. `L` is a letter, `N` a digit,
 2. **Name the five shapes.** Take each word from step 1 before the table above.
    - Use the word a user of the product sees: a marketplace keeps a Listing, a video tool a Clip.
    - One word, singular, capitalised.
-   - The kinds are wide. A system only agents use names `LLNNNN` Agent; any container is `LLNNLL`; an action or a status change is `XXXXXX`.
+   - The kinds are wide. A product only agents use names `LLNNNN` Agent; any container is `LLNNLL`; an action or a status change is `XXXXXX`.
    - When two kinds compete for one shape, the broader word names the shape and the narrower ones become taxonomies in step 4.
    - When the codebase has nothing of a kind, leave that line as its mask. Do not invent a word.
 
-3. **Choose the namespace.** Two capitals from the product's name: its first two letters, or its initials when those are taken (`SH` for Shop). It goes on line 6. Inside a larger system, read the parent's `.id` first and pick a pair it does not list.
+3. **Choose the namespace.** Two capitals from the product's name: its first two letters, or its initials when those are taken (`SH` for Shop). It goes on line 6. Under a parent, read the parent's `.id` first and pick a pair it does not list.
 
 4. **Add taxonomies only where a reader needs the kind from the code alone.** A taxonomy is a lowercase pair fixed at the start of one shape: `coLLLL Component`.
    - Good candidates turn up in handovers: components, endpoints, issues, services, outcomes.
@@ -67,13 +67,13 @@ A code has one of five shapes, called by its mask. `L` is a letter, `N` a digit,
 - **An alias** gives a record a second code, such as a person's handle: `SH Al4821 en4821 Alma`.
 - Write a namespaced code as `SH coAbCd`: one space, never a dash. A hyphen joins the codes of a junction.
 
-## One system inside another
+## One `.id` under another
 
 A part with its own catalogue gets its own namespace and `.id`. Otherwise its codes stay in the parent's file.
 
 - The parent lists the child after its own namespace, in alphabetical order: `LT Lighting` in Architecture's file puts Lighting under it.
 - The first file to list a namespace is its parent. A child listing its parent only refers to it.
-- The host names the top file as `master` and the folders to search as `roots`. Then `system` prints the tree, and `resolve LT coAbCd` answers from Lighting's file from any folder.
+- The host names the top file as `master` and the folders to search as `roots`. Then `tree` prints the namespaces, and `resolve LT coAbCd` answers from Lighting's file from any folder.
 - A file nobody lists is reported as unregistered; add its line to its parent.
 
 ## What is this code?
@@ -97,4 +97,4 @@ console.log(out)
 process.exitCode = code
 ```
 
-Save as `id.mjs`; run `node id.mjs health`. Commands: `overview`, `health`, `resolve`, `system`, `hardcoded`, `allocate`. Pass `master` and `roots` to `run` for `system` and cross-file `resolve`. More: https://id.0001.dev/docs/annotate
+Save as `id.mjs`; run `node id.mjs health`. Commands: `overview`, `health`, `resolve`, `tree`, `hardcoded`, `allocate`. Pass `master` and `roots` to `run` for `tree` and cross-file `resolve`. More: https://id.0001.dev/docs/annotate

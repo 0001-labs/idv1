@@ -7,7 +7,7 @@ import './register.mjs'
 const { readDirectory, writeDirectory, directoryHealth, resolveCode, describeResolved, describeDirectory, hardcodedCodes, claimedIn } = await import('./src/idv1.ts')
 const { mintCode, foldCode } = await import('./src/identifier.ts')
 const { splitNamespaced } = await import('./src/namespace.ts')
-const { systemPath, systemTree } = await import('./src/system.ts')
+const { treePath, namespaceTree } = await import('./src/tree.ts')
 
 export function findDirectory(cwd = process.cwd(), master) {
   let dir = resolve(cwd)
@@ -58,7 +58,7 @@ const filesUnder = (paths, keep) => paths.flatMap(function walk(path) {
 })
 const sources = paths => Object.fromEntries(filesUnder(paths, name => !name.startsWith('.') && SOURCE.test(name)).map(path => [path, readFileSync(path, 'utf8')]))
 
-export function openSystem(master, roots = [dirname(master)]) {
+export function openTree(master, roots = [dirname(master)]) {
   const parse = file => ({ file, directory: readDirectory(readFileSync(file, 'utf8')) })
   const top = parse(resolve(master)), own = top.directory.namespaces[0]?.shorthand
   let found
@@ -74,12 +74,12 @@ export function openSystem(master, roots = [dirname(master)]) {
   return { top, own, others, twice, at, short, catalogue: namespace => held(namespace)[0]?.directory }
 }
 
-function locate(system, here, value) {
+function locate(tree, here, value) {
   const { namespace } = splitNamespaced(value), own = here.namespaces[0]?.shorthand
-  if (namespace) { const path = namespace !== own && systemPath(system.top.directory, system.catalogue, namespace); return (path && system.at(path)) || { directory: here } }
+  if (namespace) { const path = namespace !== own && treePath(tree.top.directory, tree.catalogue, namespace); return (path && tree.at(path)) || { directory: here } }
   if (!/^[A-Za-z0-9]{6}$/.test(value) || !own) return { directory: here }
-  const path = systemPath(system.top.directory, system.catalogue, own) ?? [own]
-  for (const step of [{ directory: here, path }, ...path.slice(0, -1).map((_, index) => system.at(path.slice(0, index + 1))).reverse()]) {
+  const path = treePath(tree.top.directory, tree.catalogue, own) ?? [own]
+  for (const step of [{ directory: here, path }, ...path.slice(0, -1).map((_, index) => tree.at(path.slice(0, index + 1))).reverse()]) {
     const qualified = step && `${step.directory.namespaces[0]?.shorthand} ${value}`
     if (step && resolveCode(step.directory, qualified)[0].claim) return { ...step, value: qualified }
   }
@@ -102,11 +102,11 @@ export const commands = {
     summary: 'The shape, taxonomy, namespace and claim a code reads as, its check character, and near matches; exits 1 when a check fails',
     run: ({ args = [], cwd, master, roots, ask } = {}) => {
       if (!args.length) return { code: 2, out: `Usage: ${commands.resolve.usage}` }
-      const here = read(cwd, master), system = master && openSystem(master, roots)
+      const here = read(cwd, master), tree = master && openTree(master, roots)
       const values = args.reduce((all, word) => /^[A-Z]{2}$/.test(all.at(-1) ?? '') ? [...all.slice(0, -1), `${all.at(-1)} ${word}`] : [...all, word], [])
       const resolved = values.map(value => {
-        const { directory, path, file, value: found = value } = system ? locate(system, here, value) : { directory: here }
-        return { directory, entries: resolveCode(directory, found), where: path && (path.length > 1 || directory !== here) ? [`${path.join(' › ')}${file ? `  ${system.short(file)}` : ''}`] : [] }
+        const { directory, path, file, value: found = value } = tree ? locate(tree, here, value) : { directory: here }
+        return { directory, entries: resolveCode(directory, found), where: path && (path.length > 1 || directory !== here) ? [`${path.join(' › ')}${file ? `  ${tree.short(file)}` : ''}`] : [] }
       })
       const askable = ({ entries: [entry, ...rest] }) => !rest.length && entry.shape && entry.check !== 'failed'
       const finish = records => ({ code: resolved.some(({ entries }) => entries.some(entry => entry.check === 'failed')) ? 1 : 0, out: resolved.map(({ directory, entries, where }, index) => {
@@ -116,21 +116,21 @@ export const commands = {
       return ask ? Promise.all(resolved.map(each => askable(each) ? ask({ namespace: each.entries[0].namespace?.shorthand, id: each.entries[0].id }) : null)).then(finish) : finish([])
     },
   },
-  system: {
-    usage: 'system',
+  tree: {
+    usage: 'tree',
     summary: 'The namespaces under the master .id as a tree, each with its file and how many codes it claims; exits 1 with each problem',
     run: ({ master, roots } = {}) => {
       if (!master) return { code: 2, out: 'No master .id: the host CLI names one' }
-      const system = openSystem(master, roots), { entries, problems } = systemTree(system.top.directory, system.catalogue)
-      const reached = new Set(entries.map(entry => entry.path.at(-1))), all = [...problems, ...system.twice()]
-      const loose = [...system.others()].filter(([namespace]) => namespace && !reached.has(namespace)).flatMap(([, files]) => files)
-      const held = entries.map(({ path }) => path.length === 1 ? system.top : system.others().get(path.at(-1))?.[0])
+      const tree = openTree(master, roots), { entries, problems } = namespaceTree(tree.top.directory, tree.catalogue)
+      const reached = new Set(entries.map(entry => entry.path.at(-1))), all = [...problems, ...tree.twice()]
+      const loose = [...tree.others()].filter(([namespace]) => namespace && !reached.has(namespace)).flatMap(([, files]) => files)
+      const held = entries.map(({ path }) => path.length === 1 ? tree.top : tree.others().get(path.at(-1))?.[0])
       const codes = ({ directory }) => directory.namespaces.reduce((sum, { shorthand }) => sum + claimedIn(directory, shorthand).length, 0)
       const rows = [...entries.map(({ path, name }, index) => ({ label: `${'  '.repeat(path.length - 1)}${path.at(-1)} ${name}`, entry: held[index] })), { label: '', total: held.filter(Boolean).reduce((sum, entry) => sum + codes(entry), 0) },
         ...(loose.length ? [{}, { label: 'Unregistered' }, ...loose.map(entry => ({ label: `${entry.directory.namespaces[0].shorthand} ${entry.directory.namespaces[0].name}`, entry }))] : [])]
       const wide = Math.max(...rows.map(row => row.label?.length ?? 0)), digits = Math.max(...rows.map(row => String(row.total ?? (row.entry ? codes(row.entry) : '')).length))
       return { code: all.length ? 1 : 0, out: [
-        ...rows.map(({ label = '', entry, total }) => (entry || total !== undefined ? `${label.padEnd(wide)}  ${String(total ?? codes(entry)).padStart(digits)}${entry ? `  ${system.short(entry.file)}` : ''}` : label)),
+        ...rows.map(({ label = '', entry, total }) => (entry || total !== undefined ? `${label.padEnd(wide)}  ${String(total ?? codes(entry)).padStart(digits)}${entry ? `  ${tree.short(entry.file)}` : ''}` : label)),
         ...(all.length ? ['', ...all] : []),
       ].join('\n') }
     },

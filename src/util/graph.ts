@@ -1,5 +1,5 @@
-import type { SystemEntry } from '../system'
-export type GraphEntry = SystemEntry & { missing?: boolean }
+import type { TreeEntry } from '../tree'
+export type GraphEntry = TreeEntry & { missing?: boolean }
 export type GraphData = { entries: GraphEntry[]; load?: (path: string[]) => Promise<GraphEntry[]> }
 export type GraphNode = GraphEntry & { column: number; row: number; open: boolean }
 export type GraphEdge = { from: [number, number]; to: [number, number] }
@@ -27,7 +27,7 @@ const SVG = 'http://www.w3.org/2000/svg', SPAN = 10, RISE = 2, WIDTH = 8
 export function mountGraph(surface: HTMLElement, data: GraphData) {
   const document = surface.ownerDocument, window = document.defaultView!, abort = new AbortController()
   const entries = [...data.entries], loaded = new Set<string>()
-  const read = () => (new URLSearchParams(window.location.search).get('system') ?? '').split(',').filter(Boolean)
+  const read = () => (new URLSearchParams(window.location.search).get('tree') ?? '').split(',').filter(Boolean)
   surface.classList.add('idgraph')
 
   async function show() {
@@ -72,7 +72,7 @@ export function mountGraph(surface: HTMLElement, data: GraphData) {
     if (!button) return
     const path = button.dataset.path!.split(','), isOpen = key(read().slice(0, path.length)) === key(path)
     const url = new URL(window.location.href), next = isOpen ? path.slice(0, -1) : path
-    if (next.length) url.searchParams.set('system', key(next)); else url.searchParams.delete('system')
+    if (next.length) url.searchParams.set('tree', key(next)); else url.searchParams.delete('tree')
     window.history.pushState(null, '', url.pathname + url.search + url.hash)
     void show()
   }, { signal: abort.signal })
