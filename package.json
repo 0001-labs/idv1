@@ -13,6 +13,7 @@
     "register.mjs",
     "commands.mjs",
     "vectors.json",
+    "skills/",
     "LICENSE"
   ],
   "type": "module",
