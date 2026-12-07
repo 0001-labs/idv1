@@ -1,6 +1,6 @@
 ---
 name: idv1
-description: Annotate a codebase with IDv1 and read its codes. Use when a repository has no `.id` file and should get one, when choosing shape words, a namespace, taxonomies or names for `.id`, when placing one system under another, or when asked what a six-character code is.
+description: Annotate a codebase with IDv1 and read its codes. Use when a repository has no `.id` file and should get one, when choosing shape words, a namespace, taxonomies or names for `.id`, when placing one `.id` under another, or when asked what a six-character code is.
 ---
 
 # IDv1
