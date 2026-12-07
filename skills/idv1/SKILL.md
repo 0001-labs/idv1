@@ -69,7 +69,7 @@ A code has one of five shapes, called by its mask. `L` is a letter, `N` a digit,
 
 ## One system inside another
 
-A part with its own catalogue gets its own namespace and `.id` in its folder. Otherwise its codes stay in the parent's file.
+A part with its own catalogue gets its own namespace and `.id`. Otherwise its codes stay in the parent's file.
 
 - The parent lists the child after its own namespace, in alphabetical order: `LT Lighting` in Architecture's file puts Lighting under it.
 - The first file to list a namespace is its parent. A child listing its parent only refers to it.
@@ -97,4 +97,4 @@ console.log(out)
 process.exitCode = code
 ```
 
-Save it as `id.mjs` and run `node id.mjs health`. Commands: `overview`, `health`, `resolve`, `system`, `hardcoded`, `allocate`. Pass `master` and `roots` to `run` for `system` and cross-file `resolve`. More: https://id.0001.dev/docs/annotate
+Save as `id.mjs`; run `node id.mjs health`. Commands: `overview`, `health`, `resolve`, `system`, `hardcoded`, `allocate`. Pass `master` and `roots` to `run` for `system` and cross-file `resolve`. More: https://id.0001.dev/docs/annotate
