@@ -25,7 +25,9 @@
     "./explorer": "./src/util/explorer.ts",
     "./explorer.css": "./src/util/explorer.css",
     "./overview": "./src/util/overview.ts",
-    "./overview.css": "./src/util/overview.css"
+    "./overview.css": "./src/util/overview.css",
+    "./graph": "./src/util/graph.ts",
+    "./graph.css": "./src/util/graph.css"
   },
   "engines": {
     "node": ">=22.18"

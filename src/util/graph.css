@@ -1,0 +1,8 @@
+.idgraph { --unit: var(--idv1-explorer-unit, 20px); --ink: var(--idv1-explorer-ink, #fff); position: relative; color-scheme: dark; overflow-x: auto; min-height: calc(var(--rows, 1) * 2 * var(--unit)); background-color: var(--idv1-explorer-paper, #282828); color: var(--ink); font-family: var(--idv1-explorer-font, sans-serif); font-size: var(--idv1-explorer-size, 14px); }
+.idgraph > svg { position: absolute; inset: 0 auto auto 0; width: calc(var(--columns, 1) * 10 * var(--unit)); height: calc(var(--rows, 1) * 2 * var(--unit)); }
+.idgraph line { stroke: color-mix(in oklab, var(--ink) 22%, transparent); vector-effect: non-scaling-stroke; }
+.idgraph-node { position: absolute; left: calc(var(--column) * 10 * var(--unit)); top: calc(var(--row) * 2 * var(--unit)); box-sizing: border-box; width: calc(8 * var(--unit)); height: var(--unit); margin: 0; padding: 0 calc(var(--unit) / 4); border: 0; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 22%, transparent); background: none; color: inherit; font: inherit; line-height: var(--unit); text-align: start; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.idgraph-node[aria-expanded="true"] { background-color: color-mix(in oklab, var(--ink) 14%, transparent); box-shadow: inset 0 0 0 1px var(--idv1-explorer-accent, #fec20d); }
+.idgraph-node:is(:hover, :focus-visible) { background-color: color-mix(in oklab, var(--ink) 14%, transparent); outline: none; }
+.idgraph-mono { font-family: var(--idv1-explorer-mono, monospace); margin-inline-end: calc(var(--unit) / 2); }
+.idgraph-dim { color: color-mix(in oklab, var(--ink) 55%, transparent); }
