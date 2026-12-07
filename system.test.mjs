@@ -49,6 +49,7 @@ test('resolve and system follow the master across folders', async () => {
     assert.ok(up.startsWith(`SY  ${master}\ncoAbCd`))
     assert.ok(up.includes('claimed    key button'))
     assert.ok(!commands.resolve.run({ cwd: join(root, 'visual/shop'), args: ['coAbCd'] }).out.includes('claimed'))
+    assert.ok(commands.resolve.run({ cwd: tmpdir(), args: ['DS', 'coQrSt'], master, roots }).out.includes('claimed    key colour'))
     assert.ok(!commands.resolve.run({ cwd: join(root, 'system'), args: ['ZZ', 'coLamp'], master, roots }).out.includes('ZZ'))
     await mkdir(join(root, 'copy'))
     await writeFile(join(root, 'copy/.id'), files.CS)

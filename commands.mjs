@@ -9,15 +9,16 @@ const { mintCode, foldCode } = await import('./src/identifier.ts')
 const { splitNamespaced } = await import('./src/namespace.ts')
 const { systemPath, systemTree } = await import('./src/system.ts')
 
-export function findDirectory(cwd = process.cwd()) {
+export function findDirectory(cwd = process.cwd(), master) {
   let dir = resolve(cwd)
   while (!existsSync(join(dir, '.id')) && dirname(dir) !== dir) dir = dirname(dir)
   const file = join(dir, '.id')
+  if (!existsSync(file) && master) return master
   if (!existsSync(file)) throw Object.assign(new Error('No .id file here or above. See https://id.0001.dev/docs/annotate'), { code: 2 })
   return file
 }
 
-const read = cwd => readDirectory(readFileSync(findDirectory(cwd), 'utf8'))
+const read = (cwd, master) => readDirectory(readFileSync(findDirectory(cwd, master), 'utf8'))
 
 export async function allocate(file, namespace, key, pattern) {
   if (!namespace || !key || !pattern) throw Object.assign(new Error(`Usage: ${commands.allocate.usage}`), { code: 2 })
@@ -100,7 +101,7 @@ export const commands = {
     summary: 'The shape, taxonomy, namespace and claim a code reads as, its check character, and near matches; exits 1 when a check fails',
     run: ({ args = [], cwd, master, roots } = {}) => {
       if (!args.length) return { code: 2, out: `Usage: ${commands.resolve.usage}` }
-      const here = read(cwd), system = master && openSystem(master, roots)
+      const here = read(cwd, master), system = master && openSystem(master, roots)
       const values = args.reduce((all, word) => /^[A-Z]{2}$/.test(all.at(-1) ?? '') ? [...all.slice(0, -1), `${all.at(-1)} ${word}`] : [...all, word], [])
       const resolved = values.map(value => {
         const { directory, path, file, value: found = value } = system ? locate(system, here, value) : { directory: here }
