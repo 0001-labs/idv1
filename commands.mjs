@@ -108,12 +108,12 @@ export const commands = {
         const { directory, path, file, value: found = value } = system ? locate(system, here, value) : { directory: here }
         return { directory, entries: resolveCode(directory, found), where: path && (path.length > 1 || directory !== here) ? [`${path.join(' › ')}${file ? `  ${system.short(file)}` : ''}`] : [] }
       })
-      const unclaimed = ({ entries: [entry, ...rest] }) => !rest.length && entry.shape && !entry.claim && entry.check !== 'failed'
+      const askable = ({ entries: [entry, ...rest] }) => !rest.length && entry.shape && entry.check !== 'failed'
       const finish = records => ({ code: resolved.some(({ entries }) => entries.some(entry => entry.check === 'failed')) ? 1 : 0, out: resolved.map(({ directory, entries, where }, index) => {
         const record = records[index]
-        return [...where, describeResolved(directory, entries), ...(record ? [`  record     ${[record.kind, record.title, record.status].filter(Boolean).join(' · ')}`, ...(record.parent ? [`  within     ${record.parent}`] : []), ...(record.link ? [`  link       ${record.link}`] : [])] : [])].join('\n')
+        return [...where, describeResolved(directory, entries), ...(record ? [`  record     ${[record.kind, record.title, record.status].filter(Boolean).join(' · ')}`, ...(record.parent ? [`  within     ${record.parent}`] : []), ...(record.items ? [`  holds      ${record.items.length}`] : []), ...(record.link ? [`  link       ${record.link}`] : [])] : [])].join('\n')
       }).join('\n\n') })
-      return ask ? Promise.all(resolved.map(each => unclaimed(each) ? ask({ namespace: each.entries[0].namespace?.shorthand, id: each.entries[0].id }) : null)).then(finish) : finish([])
+      return ask ? Promise.all(resolved.map(each => askable(each) ? ask({ namespace: each.entries[0].namespace?.shorthand, id: each.entries[0].id }) : null)).then(finish) : finish([])
     },
   },
   system: {

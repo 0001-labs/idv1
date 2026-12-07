@@ -82,7 +82,7 @@ Run `resolve` before opening files.
 
 - `resolve coAbCd` gives the shape, the taxonomy, the namespace and what claims the code.
 - `resolve SH coAbCd7` also tests the seventh, check character of a hand-written code.
-- An unclaimed code gets near matches. It may still be real: database codes are in no `.id`. A host that passes `ask` to `run` answers those in `resolve` too; otherwise ask the application.
+- An unclaimed code gets near matches. It may still be real: database codes are in no `.id`. A host that passes `ask` to `run` answers them in `resolve` too; otherwise ask the application.
 
 ## Commands
 
