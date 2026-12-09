@@ -1,4 +1,4 @@
-import type { Directory } from './idv1'
+import type { Directory } from './id1'
 
 export type TreeEntry = { path: string[]; name: string }
 export type Catalogues = (namespace: string) => Directory | undefined

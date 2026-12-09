@@ -13,7 +13,7 @@ function check(sum: number, code: string): string {
 
 export function checkCharacter(namespace: string, code: string): string {
   const sum = namespaceSum(namespace)
-  if (!parseCode(code)) throw new Error(`${code} is not an IDv1 ID.`)
+  if (!parseCode(code)) throw new Error(`${code} is not an ID-1 ID.`)
   return check(sum, code)
 }
 

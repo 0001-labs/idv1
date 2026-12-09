@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { commands } from './commands.mjs'
-const { readDirectory } = await import('./src/idv1.ts')
+const { readDirectory } = await import('./src/id1.ts')
 const { treePath, namespaceTree } = await import('./src/tree.ts')
 const { layoutGraph } = await import('./src/util/graph.ts')
 const { createExplorer } = await import('./src/util/explorer.ts')
@@ -32,7 +32,7 @@ test('two files at one depth listing the same new namespace is a problem', () =>
   assert.match(namespaceTree(tied.ST, namespace => tied[namespace]).problems[0], /BA is listed by LT and WO/)
 })
 test('resolve and tree follow the master across folders', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'idv1-'))
+  const root = await mkdtemp(join(tmpdir(), 'id1-'))
   const at = { ST: 'studio', LT: 'lighting', WO: 'workshop', BA: 'workshop/bath', ZZ: 'stray' }
   try {
     for (const [namespace, folder] of Object.entries(at)) {
@@ -73,7 +73,7 @@ test('the explorer opens a namespace to the namespaces under it', () => {
   assert.deepEqual(entries(['WO', 'BA']).map(entry => entry.id), ['coLamp'])
 })
 test('resolve asks the host what each code is and prints the record it returns', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'idv1-'))
+  const root = await mkdtemp(join(tmpdir(), 'id1-'))
   try {
     await writeFile(join(root, '.id'), files.LT)
     const asked = [], ask = async question => { asked.push(question); return question.id === 'coLive' ? { kind: 'Component', title: 'Live one', parent: 'Lighting', items: [{ id: 'coQrSt' }], link: 'https://example.test/coLive' } : null }

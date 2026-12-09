@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { allocate } from './commands.mjs'
 const { foldCode } = await import('./src/identifier.ts')
-const { readDirectory } = await import('./src/idv1.ts')
+const { readDirectory } = await import('./src/id1.ts')
 
 test('look-alikes and case fold to one key', () => {
   assert.equal(foldCode('coIlO0'), 'colloo')
@@ -15,7 +15,7 @@ test('look-alikes and case fold to one key', () => {
 })
 
 test('allocate never claims a code that folds onto an existing claim', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'idv1-fold-'))
+  const root = await mkdtemp(join(tmpdir(), 'id1-fold-'))
   try {
     const free = ['07', '18', '29', '35', '46', '57', '68', '79', '84', '93']
     const held = Array.from({ length: 100 }, (_, index) => String(index).padStart(2, '0')).filter(digits => !free.includes(digits))

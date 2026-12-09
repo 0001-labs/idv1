@@ -4,7 +4,7 @@ import { setTimeout } from 'node:timers/promises'
 import { randomUUID } from 'node:crypto'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import './register.mjs'
-const { readDirectory, writeDirectory, directoryHealth, resolveCode, describeResolved, describeDirectory, hardcodedCodes, claimedIn } = await import('./src/idv1.ts')
+const { readDirectory, writeDirectory, directoryHealth, resolveCode, describeResolved, describeDirectory, hardcodedCodes, claimedIn } = await import('./src/id1.ts')
 const { mintCode, foldCode } = await import('./src/identifier.ts')
 const { splitNamespaced } = await import('./src/namespace.ts')
 const { treePath, namespaceTree } = await import('./src/tree.ts')

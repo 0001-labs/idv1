@@ -1,9 +1,9 @@
 ---
-name: idv1
-description: Annotate a codebase with IDv1 and read its IDs. Use when a repository has no `.id` file and should get one, when choosing shape words, a namespace, taxonomies or names for `.id`, when placing one `.id` under another, or when asked what a six-character ID is.
+name: id1
+description: Annotate a codebase with ID-1 and read its IDs. Use when a repository has no `.id` file and should get one, when choosing shape words, a namespace, taxonomies or names for `.id`, when placing one `.id` under another, or when asked what a six-character ID is.
 ---
 
-# IDv1
+# ID-1
 
 Every record gets a six-character ID, and one file at the repository root, `.id`, holds the vocabulary. Reference: https://id.0001.dev/docs/spec.
 
@@ -89,8 +89,8 @@ Run `resolve` before opening files.
 The package has no binary. A project's own CLI registers the commands; without one, this file is enough:
 
 ```js
-import '@0001-labs/idv1/register'
-const { commands } = await import('@0001-labs/idv1/commands')
+import '@0001-labs/id-1/register'
+const { commands } = await import('@0001-labs/id-1/commands')
 const [name = 'overview', ...args] = process.argv.slice(2)
 const { code, out } = await commands[name].run({ args, cwd: process.cwd() })
 console.log(out)

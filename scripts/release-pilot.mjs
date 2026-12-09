@@ -52,7 +52,7 @@ async function nextRelease(name) {
 }
 
 function rehearseArchive(manifest, version, source) {
-  const directory = mkdtempSync(join(tmpdir(), 'idv1-release-'))
+  const directory = mkdtempSync(join(tmpdir(), 'id1-release-'))
   try {
     const sourceTar = join(directory, 'source.tar')
     git(['archive', '--format=tar', `--output=${sourceTar}`, source])
@@ -70,7 +70,7 @@ function rehearseArchive(manifest, version, source) {
 }
 
 try {
-  if (resolve(git(['rev-parse', '--show-toplevel'])) !== root) throw new Error('Run from the IDv1 repository root.')
+  if (resolve(git(['rev-parse', '--show-toplevel'])) !== root) throw new Error('Run from the ID-1 repository root.')
   if (git(['branch', '--show-current']) !== 'main') throw new Error('Release from main.')
   if (git(['status', '--porcelain'])) throw new Error('Commit the release source before preparing it.')
 

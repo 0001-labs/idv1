@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { allocate, commands } from './commands.mjs'
-const { readDirectory, writeDirectory, directoryHealth, resolveCode, describeResolved, describeDirectory } = await import('./src/idv1.ts')
+const { readDirectory, writeDirectory, directoryHealth, resolveCode, describeResolved, describeDirectory } = await import('./src/id1.ts')
 const host = new URL('./commands.mjs', import.meta.url).href
 const run = (cwd, name, ...args) => new Promise((resolve, reject) => {
   const child = spawn(process.execPath, ['--input-type=module', '-e', `const { commands } = await import(${JSON.stringify(host)}); const r = await commands[${JSON.stringify(name)}].run({ args: ${JSON.stringify(args)} }); console.log(r.out); process.exit(r.code)`], { cwd })
@@ -25,7 +25,7 @@ test('allocations round trip and are unique within each namespace', () => {
   assert.ok(directoryHealth(directory).some(error => error.includes('already belongs')))
 })
 test('parallel processes preserve claims and repeated keys', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'idv1-'))
+  const root = await mkdtemp(join(tmpdir(), 'id1-'))
   try {
     await writeFile(join(root, '.id'), 'LLNNNN\nLLNNLL\nLLLLNN\nLLLLLL\nXXXXXX\nAB First\ncoLLLL Component\nAB coAbCd = preserved\n')
     await Promise.all(Array.from({ length: 12 }, (_, index) => run(root, 'allocate', 'AB', `key-${index % 6}`, 'coLLLL')))
@@ -55,7 +55,7 @@ test('the file\'s own namespace stays on line 6 and the rest go in alphabetical 
   const text = writeDirectory(directory)
   assert.deepEqual(text.split('\n').slice(5, 8), ['ST Studio', 'BA Bath', 'WO Workshop'])
   assert.deepEqual(directoryHealth(readDirectory(text)), [])
-  const root = await mkdtemp(join(tmpdir(), 'idv1-'))
+  const root = await mkdtemp(join(tmpdir(), 'id1-'))
   try {
     await writeFile(join(root, '.id'), text)
     const { out } = await commands.overview.run({ cwd: root })
@@ -98,14 +98,14 @@ test('a code-shaped key stays an allocation unless it is a claimed code', () => 
   assert.ok(directoryHealth(directory).some(error => error.includes('one word')))
 })
 test('a line nothing reads fails health', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'idv1-'))
+  const root = await mkdtemp(join(tmpdir(), 'id1-'))
   try {
     await writeFile(join(root, '.id'), SHAPES + 'SH Shop\nsomething else\n')
     assert.deepEqual(await commands.health.run({ cwd: root }), { code: 1, out: 'Unknown .id entry: something else' })
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 test('allocate refuses a key that is a code or holds a space, and never mints an existing key', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'idv1-'))
+  const root = await mkdtemp(join(tmpdir(), 'id1-'))
   try {
     await writeFile(join(root, '.id'), SHAPES + 'SH Shop\ncoLLLL Component\nSH coAbCd button\nSH coQrSt coWxYz\n')
     await assert.rejects(allocate(join(root, '.id'), 'SH', 'coAbCd', 'coLLLL'), /reads as a link/)
@@ -116,7 +116,7 @@ test('allocate refuses a key that is a code or holds a space, and never mints an
   } finally { await rm(root, { recursive: true, force: true }) }
 })
 test('allocate never draws a pair another taxonomy reserves', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'idv1-'))
+  const root = await mkdtemp(join(tmpdir(), 'id1-'))
   try {
     const reserved = [...'abcdefghijklmnoprstuvwxyz']
     await writeFile(join(root, '.id'), SHAPES + 'SH Shop\n' + reserved.map(letter => `c${letter}LLLL Kind ${letter}\n`).join(''))
@@ -138,7 +138,7 @@ test('an alias is another code for a claimed record and round trips between chai
   assert.ok(describeResolved(directory, [alias]).includes('alias of   enQrSt · Alma'))
   assert.ok(describeResolved(directory, [record]).includes('aliases    Al4821'))
   assert.ok(describeDirectory(directory).includes('Aliases\n\nAR Al4821 enQrSt  Alma'))
-  const root = await mkdtemp(join(tmpdir(), 'idv1-'))
+  const root = await mkdtemp(join(tmpdir(), 'id1-'))
   try {
     await writeFile(join(root, '.id'), text)
     await assert.rejects(allocate(join(root, '.id'), 'AR', 'other', 'Al4821'), /pool is full/)
