@@ -11,17 +11,21 @@
   "files": [
     "src/",
     "register.mjs",
-    "commands.mjs",
+    "dist/",
     "vectors.json",
     "skills/",
     "LICENSE"
   ],
   "type": "module",
   "exports": {
-    ".": "./src/directory.ts",
+    ".": {
+      "types": "./src/directory.ts",
+      "node": "./dist/src/directory.mjs",
+      "default": "./src/directory.ts"
+    },
     "./register": "./register.mjs",
     "./scan": "./src/util/scan.ts",
-    "./commands": "./commands.mjs",
+    "./commands": "./dist/commands.mjs",
     "./vectors.json": "./vectors.json",
     "./explorer": "./src/util/explorer.ts",
     "./explorer.css": "./src/util/explorer.css",
@@ -34,6 +38,7 @@
     "node": ">=22.18"
   },
   "scripts": {
+    "prepack": "vp pack src/directory.ts commands.mjs --minify --no-dts",
     "check": "vp exec tsrs --noEmit",
     "test": "node --test",
     "release": "node scripts/release.mjs",

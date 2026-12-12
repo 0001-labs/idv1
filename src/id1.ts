@@ -38,10 +38,11 @@ export function readDirectory(text: string): Directory {
     const [key, ...rest] = line.split(' '), name = rest.join(' ')
     return { line, key, rest, name, spaced: NAMESPACE_KEY.test(key), chain: IDENTIFIER.exec(name)?.[1].split(JUNCTION_SEPARATOR), old: OLD_ALLOCATION.test(name) }
   })
-  const declarations = new Set(entries.filter(entry => entry.spaced && !entry.chain && !entry.old).filter((entry, index, spaced) => spaced.findIndex(other => other.key === entry.key) === index))
-  const claimed = new Set(entries.filter(entry => entry.spaced && !declarations.has(entry)).flatMap(({ key, rest, name, chain }) => (chain ? [chain[0], chain[chain.length - 1]] : ALLOCATION.test(name) ? [rest[0]] : []).map(code => namespacedCode(key, code))))
+  const declarations = new Map<string, typeof entries[number]>()
+  for (const entry of entries) if (entry.spaced && !entry.chain && !entry.old && !declarations.has(entry.key)) declarations.set(entry.key, entry)
+  const claimed = new Set(entries.filter(entry => entry.spaced && declarations.get(entry.key) !== entry).flatMap(({ key, rest, name, chain }) => (chain ? [chain[0], chain[chain.length - 1]] : ALLOCATION.test(name) ? [rest[0]] : []).map(code => namespacedCode(key, code))))
   for (const entry of entries) {
-    const { line, key, rest, name, chain } = entry, entered = entry.spaced && !declarations.has(entry)
+    const { line, key, rest, name, chain } = entry, entered = entry.spaced && declarations.get(entry.key) !== entry
     if (entered && chain) directory.identifiers!.push({ namespace: key, chain, name: IDENTIFIER.exec(name)![2] })
     else if (entered && entry.old) { const [code, ...parts] = name.replace(OLD_ALLOCATION, '$1 ').split(' '); directory.allocations!.push({ namespace: key, code, key: parts.join(' ') }) }
     else if (entered && ALIAS.test(name)) directory.aliases!.push({ namespace: key, code: rest[0], of: rest[1], name: rest.slice(2).join(' ') })
@@ -71,14 +72,20 @@ export function writeDirectory(directory: Directory): string {
 export function directoryHealth(directory: Directory): string[] {
   const problems: string[] = []
   for (const [shape, name] of Object.entries(directory.shapes)) if (!SHAPES.includes(shape as CodeShape) || typeof name !== 'string' || !name.trim()) problems.push(`Invalid shape name: ${shape}`)
-  const seen = (values: string[], what: string) => values.forEach((value, index) => { if (values.indexOf(value) !== index) problems.push(`${what} ${value} is declared twice`) })
+  const seen = (values: string[], what: string) => {
+    const unique = new Set<string>()
+    for (const value of values) {
+      if (unique.has(value)) problems.push(`${what} ${value} is declared twice`)
+      unique.add(value)
+    }
+  }
   problems.push(...namespaceHealth(directory.namespaces), ...taxonomyHealth(directory.taxonomies))
   seen(directory.namespaces.map(namespace => namespace.shorthand), 'Namespace')
   directory.namespaces.slice(2).forEach((namespace, index) => { const before = directory.namespaces[index + 1]; if (before.shorthand > namespace.shorthand) problems.push(`Namespace ${namespace.shorthand} comes before ${before.shorthand}: after the file's own namespace on line 6, namespaces go in alphabetical order`) })
   seen(directory.taxonomies.map(taxonomy => taxonomy.shorthand), 'Taxonomy')
   const identifiers = directory.identifiers ?? [], aliases = directory.aliases ?? [], links = directory.links ?? []
   seen(identifiers.map(identifier => namespacedCode(identifier.namespace, junctionOf(identifier))), 'Identifier')
-  const held = new Set(heldCodes(directory)), claimed = new Set(claimedCodes(directory))
+  const held = new Set(heldCodes(directory)), claimed = new Set([...held, ...aliases.map(({ namespace, code }) => namespacedCode(namespace, code))])
   const declared = (namespace: string, what: string) => { if (!directory.namespaces.some(entry => entry.shorthand === namespace)) problems.push(`${what} names namespace ${namespace}, which is not declared`) }
   for (const identifier of identifiers) {
     const { namespace, chain } = identifier, junction = namespacedCode(namespace, junctionOf(identifier))
@@ -102,7 +109,7 @@ export function directoryHealth(directory: Directory): string[] {
     for (const end of [code, kind]) if (!claimed.has(namespacedCode(namespace, end))) problems.push(`Link ${namespacedCode(namespace, code)} ${kind} names ${end}, which nothing claims`)
   }
   for (const { shorthand, name } of directory.namespaces) if (LINK.test(name) && name.split(' ').every(part => parseCode(part))) problems.push(`Namespace ${shorthand} has a name that reads as a link`)
-  problems.push(...recordHealth(directory, (directory.allocations ?? []).map(entry => ({ ...entry }))))
+  problems.push(...recordHealth(directory, directory.allocations ?? []))
   seen((directory.allocations ?? []).map(entry => `${entry.namespace} ${entry.key}`), 'Allocation key')
   for (const { namespace, code, key } of directory.allocations ?? []) {
     if (claimed.has(namespacedCode(namespace, key))) problems.push(`Allocation ${namespacedCode(namespace, code)} has key ${key}, a claimed ID, so its line reads as a link`)
@@ -135,9 +142,16 @@ export function recordHealth(directory: Directory, records: CodeRecord[], releas
 const QUOTED_CODE = /(['"`])([A-Z]{2}) ([A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6})*)\1/g
 
 export function hardcodedCodes(files: Record<string, string>): { path: string; line: number; code: string }[] {
-  return Object.entries(files).flatMap(([path, text]) => [...text.matchAll(QUOTED_CODE)]
-    .filter(match => match[3].split(JUNCTION_SEPARATOR).every(part => parseCode(part)))
-    .map(match => ({ path, line: text.slice(0, match.index).split('\n').length, code: namespacedCode(match[2], match[3]) })))
+  const found: { path: string; line: number; code: string }[] = []
+  for (const [path, text] of Object.entries(files)) {
+    let line = 1, next = text.indexOf('\n')
+    for (const match of text.matchAll(QUOTED_CODE)) {
+      if (!match[3].split(JUNCTION_SEPARATOR).every(part => parseCode(part))) continue
+      while (next >= 0 && next < match.index) { line++; next = text.indexOf('\n', next + 1) }
+      found.push({ path, line, code: namespacedCode(match[2], match[3]) })
+    }
+  }
+  return found
 }
 
 function claimOf(directory: Directory, namespace: string, code: string): Claim | undefined {
@@ -148,8 +162,13 @@ function claimOf(directory: Directory, namespace: string, code: string): Claim |
 }
 
 const heldCodes = (directory: Directory) => [...(directory.allocations ?? []).map(({ namespace, code }) => namespacedCode(namespace, code)), ...(directory.identifiers ?? []).flatMap(entry => [entry.chain[0], claimedCode(entry)].map(code => namespacedCode(entry.namespace, code)))]
-const claimedCodes = (directory: Directory) => [...heldCodes(directory), ...(directory.aliases ?? []).map(({ namespace, code }) => namespacedCode(namespace, code))]
-export const claimedIn = (directory: Directory, namespace: string) => [...new Set(claimedCodes(directory).flatMap(entry => entry.startsWith(`${namespace} `) ? [entry.slice(namespace.length + 1)] : []))]
+export function claimedIn(directory: Directory, namespace: string): string[] {
+  const codes = new Set<string>()
+  for (const entry of directory.allocations ?? []) if (entry.namespace === namespace) codes.add(entry.code)
+  for (const entry of directory.identifiers ?? []) if (entry.namespace === namespace) codes.add(entry.chain[0]).add(claimedCode(entry))
+  for (const entry of directory.aliases ?? []) if (entry.namespace === namespace) codes.add(entry.code)
+  return [...codes]
+}
 
 const LOOKS_LIKE: Record<string, string> = { O: '0', o: '0', I: '1', l: '1', i: '1', '0': 'Oo', '1': 'lI' }
 const repairs = (mask: string, id: string) => [...mask].reduce((codes, slot, index) => codes.flatMap(code => (slot === 'X' ? [id[index]] : [id[index], ...(LOOKS_LIKE[id[index]] ?? '')])
